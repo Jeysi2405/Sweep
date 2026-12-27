@@ -1,0 +1,1905 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+  <title>Sweep</title>
+  <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32' fill='none'%3E%3Crect x='1' y='1' width='30' height='30' rx='8' fill='%2318181D' stroke='rgba(255,255,255,0.16)' stroke-width='1.5'/%3E%3Crect x='8' y='9' width='12' height='15' rx='3' fill='%2323232B' stroke='rgba(255,255,255,0.28)' stroke-width='1.4' transform='rotate(-8 14 16.5)'/%3E%3Crect x='12.5' y='7.5' width='12' height='15' rx='3' fill='%23141418' stroke='%2322C55E' stroke-width='1.6' transform='rotate(6 18.5 15)'/%3E%3Cpath d='M16.5 14.5l1.8 1.8 3.2-3.4' stroke='%23F4F4F8' stroke-width='1.6' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E" />
+
+  <!-- Font: Google Sans -->
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Google+Sans:wght@400;500;600;700&display=swap" rel="stylesheet" />
+
+  <!-- Tailwind CSS -->
+  <script src="https://cdn.tailwindcss.com"></script>
+
+  <style>
+    :root {
+      --bg: #0B0B0D;
+      --surface: #141418;
+      --surface-elevated: #1E1E24;
+      --border: rgba(255, 255, 255, 0.08);
+      --border-hover: rgba(255, 255, 255, 0.16);
+      --ink: #F4F4F8;
+      --ink-muted: #90909A;
+      --keep: #22C55E;
+      --keep-wash: rgba(34, 197, 94, 0.15);
+      --delete: #EF4444;
+      --delete-wash: rgba(239, 68, 68, 0.15);
+      --warn: #F59E0B;
+      --warn-wash: rgba(245, 158, 11, 0.15);
+      --radius-sm: 10px;
+      --radius-md: 16px;
+      --radius-lg: 24px;
+      --radius-pill: 9999px;
+    }
+
+    * {
+      box-sizing: border-box;
+      -webkit-tap-highlight-color: transparent;
+    }
+
+    html, body {
+      margin: 0;
+      padding: 0;
+      width: 100%;
+      height: 100dvh;
+      overflow: hidden;
+      background-color: #060608;
+      color: var(--ink);
+      font-family: 'Google Sans', -apple-system, BlinkMacSystemFont, sans-serif;
+      -webkit-font-smoothing: antialiased;
+      -moz-osx-font-smoothing: grayscale;
+    }
+
+    .font-mono-tabular {
+      font-family: 'Google Sans', -apple-system, BlinkMacSystemFont, sans-serif;
+      font-variant-numeric: tabular-nums;
+    }
+
+    .tabular-nums {
+      font-variant-numeric: tabular-nums;
+    }
+
+    /* Mobile App Shell: edge-to-edge on phone, centered 440px frame on desktop */
+    .app-shell {
+      position: relative;
+      width: 100%;
+      max-width: 440px;
+      height: 100dvh;
+      margin: 0 auto;
+      display: flex;
+      flex-direction: column;
+      background-color: var(--bg);
+      background-image: radial-gradient(circle at 50% -10%, rgba(255, 255, 255, 0.055), transparent 55%);
+      overflow: hidden;
+      padding-top: env(safe-area-inset-top, 0px);
+      padding-bottom: env(safe-area-inset-bottom, 0px);
+    }
+
+    @media (min-width: 480px) {
+      .app-shell {
+        border-left: 1px solid var(--border);
+        border-right: 1px solid var(--border);
+        box-shadow: 0 0 60px rgba(0, 0, 0, 0.85);
+      }
+    }
+
+    /* Hairline Surfaces */
+    .surface-card {
+      background-color: var(--surface);
+      border: 1px solid var(--border);
+      box-shadow: 0 18px 40px -20px rgba(0, 0, 0, 0.85), inset 0 1px 0 rgba(255, 255, 255, 0.05);
+    }
+
+    .elevated-pill {
+      background-color: var(--surface-elevated);
+      border: 1px solid var(--border);
+      box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.04);
+      transition: background-color 180ms ease, border-color 180ms ease, transform 150ms ease, opacity 180ms ease;
+    }
+
+    .elevated-pill:hover:not(:disabled) {
+      border-color: var(--border-hover);
+      background-color: #272730;
+    }
+
+    .elevated-pill:active:not(:disabled) {
+      transform: scale(0.96);
+    }
+
+    .elevated-pill:disabled {
+      opacity: 0.38;
+      cursor: not-allowed;
+    }
+
+    /* Mode Status Pills (NO dots) */
+    .mode-pill-live {
+      background-color: var(--keep-wash);
+      border: 1px solid rgba(34, 197, 94, 0.32);
+      color: var(--keep);
+    }
+
+    .mode-pill-review {
+      background-color: var(--warn-wash);
+      border: 1px solid rgba(245, 158, 11, 0.32);
+      color: var(--warn);
+    }
+
+    /* Card Stack Container */
+    .deck-stage {
+      position: relative;
+      width: 100%;
+      flex: 1;
+      min-height: 280px;
+      max-height: 100%;
+      user-select: none;
+      touch-action: none;
+    }
+
+    .photo-card {
+      position: absolute;
+      inset: 0;
+      border-radius: var(--radius-lg);
+      background-color: var(--surface);
+      border: 1px solid var(--border);
+      overflow: hidden;
+      box-shadow: 0 20px 44px -12px rgba(0, 0, 0, 0.72), 0 4px 12px rgba(0, 0, 0, 0.4);
+      will-change: transform, opacity;
+      transform-origin: center 82%;
+    }
+
+    .photo-card.is-top {
+      cursor: grab;
+      z-index: 30;
+      touch-action: none;
+    }
+
+    .photo-card.is-top.is-dragging {
+      cursor: grabbing;
+    }
+
+    .photo-card.is-returning {
+      transition: transform 380ms cubic-bezier(0.22, 1.12, 0.36, 1);
+    }
+
+    .photo-card.is-exiting {
+      transition: transform 340ms cubic-bezier(0.32, 0.72, 0, 1), opacity 280ms ease;
+      pointer-events: none;
+    }
+
+    .photo-card.stack-1 {
+      z-index: 20;
+      transform: scale(0.95) translateY(12px);
+      opacity: 0.6;
+      pointer-events: none;
+      transition: transform 360ms cubic-bezier(0.22, 1, 0.36, 1), opacity 300ms ease;
+    }
+
+    .photo-card.stack-2 {
+      z-index: 10;
+      transform: scale(0.90) translateY(24px);
+      opacity: 0.28;
+      pointer-events: none;
+      transition: transform 360ms cubic-bezier(0.22, 1, 0.36, 1), opacity 300ms ease;
+    }
+
+    .photo-card.is-dragging-back {
+      transition: none !important;
+    }
+
+    .photo-card.is-exiting {
+      transition: transform 280ms cubic-bezier(0.32, 0.72, 0, 1), opacity 240ms ease;
+      pointer-events: none;
+    }
+
+    .photo-card.stack-1 {
+      z-index: 20;
+      transform: scale(0.95) translateY(12px);
+      opacity: 0.6;
+      pointer-events: none;
+      transition: transform 280ms cubic-bezier(0.22, 1, 0.36, 1), opacity 280ms ease;
+    }
+
+    .photo-card.stack-2 {
+      z-index: 10;
+      transform: scale(0.90) translateY(24px);
+      opacity: 0.28;
+      pointer-events: none;
+      transition: transform 280ms cubic-bezier(0.22, 1, 0.36, 1), opacity 280ms ease;
+    }
+
+    .photo-card img {
+      width: 100%;
+      height: 100%;
+      object-fit: cover;
+      display: block;
+      pointer-events: none;
+      user-select: none;
+      -webkit-user-drag: none;
+      background-color: #0E0E12;
+    }
+
+    /* Subtle bottom metadata scrim */
+    .card-scrim {
+      position: absolute;
+      inset: auto 0 0 0;
+      padding: 56px 18px 16px;
+      background: linear-gradient(to top, rgba(11, 11, 13, 0.94) 0%, rgba(11, 11, 13, 0.56) 55%, rgba(11, 11, 13, 0) 100%);
+      pointer-events: none;
+    }
+
+    /* Directional Stamp Badges */
+    .swipe-badge {
+      position: absolute;
+      top: 20px;
+      padding: 8px 16px;
+      border-radius: var(--radius-pill);
+      font-family: 'Google Sans', -apple-system, BlinkMacSystemFont, sans-serif;
+      font-size: 13px;
+      font-weight: 600;
+      letter-spacing: 0.08em;
+      text-transform: uppercase;
+      opacity: 0;
+      pointer-events: none;
+      backdrop-filter: blur(10px);
+      -webkit-backdrop-filter: blur(10px);
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      transform: scale(0.92);
+      transition: transform 120ms ease;
+    }
+
+    .swipe-badge.keep-badge {
+      left: 18px;
+      color: var(--keep);
+      background: rgba(11, 11, 13, 0.8);
+      border: 1.5px solid rgba(34, 197, 94, 0.75);
+    }
+
+    .swipe-badge.delete-badge {
+      right: 18px;
+      color: var(--delete);
+      background: rgba(11, 11, 13, 0.8);
+      border: 1.5px solid rgba(239, 68, 68, 0.75);
+    }
+
+    .swipe-tint {
+      position: absolute;
+      inset: 0;
+      pointer-events: none;
+      opacity: 0;
+    }
+
+    /* Large Thumb-Friendly Action Buttons */
+    .action-btn {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 6px;
+      min-height: 56px;
+      border-radius: var(--radius-pill);
+      border: 1px solid var(--border);
+      background-color: var(--surface);
+      color: var(--ink);
+      cursor: pointer;
+      box-shadow: 0 6px 18px -10px rgba(0, 0, 0, 0.7), inset 0 1px 0 rgba(255, 255, 255, 0.05);
+      transition: transform 140ms ease, background-color 160ms ease, border-color 160ms ease, opacity 160ms ease;
+    }
+
+    .action-btn:active:not(:disabled) {
+      transform: scale(0.95);
+    }
+
+    .action-btn:disabled {
+      opacity: 0.34;
+      cursor: not-allowed;
+    }
+
+    .action-btn-keep {
+      border-color: rgba(34, 197, 94, 0.32);
+      background-color: var(--keep-wash);
+      color: var(--keep);
+    }
+
+    .action-btn-keep:hover:not(:disabled) {
+      background-color: rgba(34, 197, 94, 0.22);
+      border-color: rgba(34, 197, 94, 0.6);
+    }
+
+    .action-btn-delete {
+      border-color: rgba(239, 68, 68, 0.32);
+      background-color: var(--delete-wash);
+      color: var(--delete);
+    }
+
+    .action-btn-delete:hover:not(:disabled) {
+      background-color: rgba(239, 68, 68, 0.22);
+      border-color: rgba(239, 68, 68, 0.6);
+    }
+
+    .action-btn-undo {
+      background-color: var(--surface-elevated);
+      color: var(--ink);
+    }
+
+    .action-btn-undo:hover:not(:disabled) {
+      border-color: var(--border-hover);
+      background-color: #272730;
+    }
+
+    /* Slide-over Trash Drawer (contained inside mobile shell) */
+    .modal-backdrop {
+      position: absolute;
+      inset: 0;
+      background-color: rgba(4, 4, 6, 0.78);
+      backdrop-filter: blur(8px);
+      -webkit-backdrop-filter: blur(8px);
+      z-index: 60;
+      opacity: 0;
+      pointer-events: none;
+      transition: opacity 200ms ease;
+    }
+
+    .modal-backdrop.open {
+      opacity: 1;
+      pointer-events: auto;
+    }
+
+    .drawer-panel {
+      position: absolute;
+      top: 0;
+      right: 0;
+      bottom: 0;
+      width: 100%;
+      background-color: var(--surface);
+      z-index: 70;
+      transform: translateX(100%);
+      transition: transform 260ms cubic-bezier(0.22, 1, 0.36, 1);
+      display: flex;
+      flex-direction: column;
+      padding-top: env(safe-area-inset-top, 0px);
+      padding-bottom: env(safe-area-inset-bottom, 0px);
+    }
+
+    .drawer-panel.open {
+      transform: translateX(0);
+    }
+
+    /* Full-window Drag & Drop Overlay */
+    .drop-overlay {
+      position: absolute;
+      inset: 12px;
+      border-radius: var(--radius-lg);
+      border: 2px dashed rgba(244, 244, 248, 0.35);
+      background-color: rgba(11, 11, 13, 0.94);
+      backdrop-filter: blur(8px);
+      z-index: 80;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      opacity: 0;
+      pointer-events: none;
+      transition: opacity 160ms ease;
+    }
+
+    .drop-overlay.active {
+      opacity: 1;
+      pointer-events: auto;
+    }
+
+    /* Toast */
+    .toast {
+      position: absolute;
+      bottom: calc(92px + env(safe-area-inset-bottom, 0px));
+      left: 50%;
+      transform: translateX(-50%) translateY(12px);
+      background-color: var(--surface-elevated);
+      border: 1px solid var(--border-hover);
+      color: var(--ink);
+      padding: 10px 18px;
+      border-radius: var(--radius-pill);
+      font-size: 13px;
+      font-weight: 500;
+      opacity: 0;
+      pointer-events: none;
+      z-index: 90;
+      transition: opacity 180ms ease, transform 180ms ease;
+      box-shadow: 0 12px 28px rgba(0, 0, 0, 0.6);
+      max-width: calc(100% - 32px);
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    .toast.show {
+      opacity: 1;
+      transform: translateX(-50%) translateY(0);
+    }
+
+    /* Spinner */
+    @keyframes spin {
+      to { transform: rotate(360deg); }
+    }
+    .spinner {
+      animation: spin 0.9s linear infinite;
+    }
+
+    @media (prefers-reduced-motion: reduce) {
+      .photo-card,
+      .photo-card.is-returning,
+      .photo-card.is-exiting,
+      .photo-card.stack-1,
+      .photo-card.stack-2,
+      .drawer-panel,
+      .modal-backdrop,
+      .action-btn,
+      .elevated-pill,
+      .toast,
+      .spinner {
+        transition-duration: 0.01ms !important;
+        animation-duration: 0.01ms !important;
+      }
+    }
+  </style>
+</head>
+<body>
+
+  <!-- Centered Mobile App Shell -->
+  <div class="app-shell">
+
+    <!-- Hidden File Input (Fallback / Mobile Photo Picker) -->
+    <input id="fileInput" type="file" accept="image/*" multiple class="hidden" />
+
+    <!-- Drag-and-Drop Overlay -->
+    <div id="dropOverlay" class="drop-overlay" aria-hidden="true">
+      <div class="text-center px-6">
+        <p class="text-lg font-semibold tracking-tight">Drop photos here</p>
+        <p class="text-sm mt-1" style="color: var(--ink-muted);">Opens in Review Only mode</p>
+      </div>
+    </div>
+
+    <!-- Top Bar -->
+    <header class="w-full px-4 pt-3 pb-2 flex items-center justify-between gap-2 shrink-0">
+      <div class="flex items-center gap-2 min-w-0">
+        <span class="w-7 h-7 rounded-lg shrink-0 inline-flex items-center justify-center" aria-hidden="true">
+          <svg width="28" height="28" viewBox="0 0 32 32" fill="none" xmlns="http://www.w3.org/2000/svg">
+            <rect x="1" y="1" width="30" height="30" rx="8" fill="#18181D" stroke="rgba(255,255,255,0.14)" stroke-width="1.25" />
+            <rect x="8" y="9" width="12" height="15" rx="3" fill="#23232B" stroke="rgba(255,255,255,0.28)" stroke-width="1.4" transform="rotate(-8 14 16.5)" />
+            <rect x="12.5" y="7.5" width="12" height="15" rx="3" fill="#141418" stroke="#22C55E" stroke-width="1.6" transform="rotate(6 18.5 15)" />
+            <path d="M16.5 14.5l1.8 1.8 3.2-3.4" stroke="#F4F4F8" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" />
+          </svg>
+        </span>
+        <span class="text-lg font-bold tracking-tight shrink-0">Sweep</span>
+        <span id="progressCounter" class="hidden font-mono-tabular text-xs px-2.5 py-1 rounded-full shrink-0" style="background-color: var(--surface); border: 1px solid var(--border); color: var(--ink-muted);">
+          0 / 0
+        </span>
+      </div>
+
+      <div class="flex items-center gap-2 shrink-0">
+        <button id="statsPillBtn" type="button" class="elevated-pill px-3.5 py-2 rounded-full text-xs font-semibold flex items-center gap-1.5 shrink-0 cursor-pointer" style="color: var(--ink);" aria-label="Open Stats">
+          <span>Stats</span>
+        </button>
+
+        <button id="trashPillBtn" type="button" class="elevated-pill px-3.5 py-2 rounded-full text-xs font-semibold flex items-center gap-1.5 shrink-0 cursor-pointer" aria-label="Open Trash">
+          <span style="color: var(--delete);">Trash</span>
+          <span id="trashPillCount" class="font-mono-tabular" style="color: var(--ink);">(0)</span>
+        </button>
+      </div>
+    </header>
+
+    <!-- Main Center Stage -->
+    <main class="flex-1 w-full px-4 flex flex-col items-center justify-center overflow-hidden min-h-0 py-2">
+
+      <!-- 1. START SCREEN -->
+      <section id="startSection" class="w-full surface-card p-6" style="border-radius: var(--radius-lg);">
+        <div class="w-12 h-12 rounded-2xl mb-4 flex items-center justify-center" style="background-color: var(--surface-elevated); border: 1px solid var(--border); box-shadow: inset 0 1px 0 rgba(255,255,255,0.06);">
+          <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" style="color: var(--ink);">
+            <rect x="3" y="4" width="14" height="16" rx="3"></rect>
+            <path d="M17 8h2a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H9"></path>
+            <circle cx="8" cy="10" r="1.4"></circle>
+            <path d="M3 16l4-4 3 3 2-2 5 5"></path>
+          </svg>
+        </div>
+
+        <h1 class="text-2xl font-bold tracking-tight">Sweep</h1>
+        <p class="text-sm mt-1.5 leading-relaxed" style="color: var(--ink-muted);">
+          Swipe left to Keep. Swipe right to Delete.
+        </p>
+
+        <!-- Inline Environment Notice (No dots) -->
+        <div id="envNotice" class="hidden mt-4 p-3.5 rounded-xl text-xs leading-relaxed" style="background-color: var(--warn-wash); border: 1px solid rgba(245, 158, 11, 0.3);">
+          <div class="font-semibold mb-1" style="color: var(--warn);" id="envNoticeTitle">Review Only</div>
+          <p id="envNoticeBody" style="color: var(--ink-muted);"></p>
+        </div>
+
+        <!-- Actions -->
+        <div class="mt-6 flex flex-col gap-3">
+          <button id="openFolderBtn" type="button" class="w-full min-h-[54px] px-4 rounded-2xl text-sm font-bold flex items-center justify-center gap-2 transition-opacity cursor-pointer" style="background-color: var(--ink); color: var(--bg); box-shadow: 0 10px 24px -10px rgba(255, 255, 255, 0.25);">
+            <span>Open Folder</span>
+          </button>
+
+          <button id="selectPhotosBtn" type="button" class="elevated-pill w-full min-h-[54px] px-4 rounded-2xl text-sm font-semibold flex items-center justify-center cursor-pointer" style="color: var(--ink);">
+            Pick Photos
+          </button>
+        </div>
+      </section>
+
+      <!-- 2. SCANNING VIEW -->
+      <section id="scanningSection" class="hidden w-full surface-card p-8 text-center" style="border-radius: var(--radius-lg);">
+        <div class="w-10 h-10 mx-auto mb-4 rounded-full border-2 border-white/10 border-t-white spinner"></div>
+        <h2 class="text-base font-semibold">Loading photos</h2>
+        <p id="scanCountText" class="font-mono-tabular text-xs mt-1.5" style="color: var(--ink-muted);">0 found</p>
+      </section>
+
+      <!-- 3. ACTIVE SWIPE DECK -->
+      <div id="deckSection" class="hidden w-full h-full flex flex-col min-h-0">
+        <!-- Short Mode Badge + Caption (No dots) -->
+        <div class="flex items-center justify-between mb-2.5 px-1 shrink-0">
+          <span id="modeBadge" class="inline-flex items-center px-2.5 py-1 rounded-full text-[11px] font-mono-tabular font-semibold">
+            Live Delete
+          </span>
+          <span class="text-xs" style="color: var(--ink-muted);">Left Keep  Right Delete</span>
+        </div>
+
+        <!-- Tactile Card Stack -->
+        <div id="deckStage" class="deck-stage" aria-label="Photo swipe deck"></div>
+      </div>
+
+      <!-- 4. DONE SCREEN -->
+      <section id="completionSection" class="hidden w-full surface-card p-6 text-center" style="border-radius: var(--radius-lg);">
+        <h1 class="text-2xl font-bold tracking-tight">Done</h1>
+        <p class="text-sm mt-1.5" style="color: var(--ink-muted);">Open Trash to finish.</p>
+
+        <div class="grid grid-cols-2 gap-2.5 mt-6">
+          <div class="p-3.5 rounded-2xl" style="background-color: var(--surface-elevated); border: 1px solid var(--border);">
+            <div id="summaryKept" class="font-mono-tabular text-lg font-bold" style="color: var(--keep);">0</div>
+            <div class="text-xs mt-0.5" style="color: var(--ink-muted);">Kept</div>
+          </div>
+          <div class="p-3.5 rounded-2xl" style="background-color: var(--surface-elevated); border: 1px solid var(--border);">
+            <div id="summaryTrash" class="font-mono-tabular text-lg font-bold" style="color: var(--delete);">0</div>
+            <div class="text-xs mt-0.5" style="color: var(--ink-muted);">Deleted</div>
+          </div>
+          <div class="p-3.5 rounded-2xl" style="background-color: var(--surface-elevated); border: 1px solid var(--border);">
+            <div id="summarySize" class="font-mono-tabular text-lg font-bold" style="color: var(--ink);">0.0 MB</div>
+            <div class="text-xs mt-0.5" style="color: var(--ink-muted);">Saved</div>
+          </div>
+          <div class="p-3.5 rounded-2xl" style="background-color: var(--surface-elevated); border: 1px solid var(--border);">
+            <div id="summaryTopType" class="font-mono-tabular text-lg font-bold truncate" style="color: var(--ink);">None</div>
+            <div class="text-xs mt-0.5" style="color: var(--ink-muted);">Top Type</div>
+          </div>
+        </div>
+
+        <div class="mt-6 flex flex-col gap-2.5">
+          <button id="summaryReviewTrashBtn" type="button" class="w-full min-h-[52px] px-4 rounded-2xl text-sm font-bold cursor-pointer" style="background-color: var(--delete-wash); color: var(--delete); border: 1px solid rgba(239, 68, 68, 0.35);">
+            Open Trash (<span id="summaryReviewCount" class="font-mono-tabular">0</span>)
+          </button>
+
+          <button id="summaryNewFolderBtn" type="button" class="elevated-pill w-full min-h-[52px] px-4 rounded-2xl text-sm font-semibold cursor-pointer" style="color: var(--ink);">
+            Start Over
+          </button>
+        </div>
+      </section>
+
+    </main>
+
+    <!-- Bottom Thumb Action Bar -->
+    <footer id="bottomControls" class="hidden w-full px-4 pt-2 pb-4 shrink-0 flex flex-col gap-2.5">
+      <div class="grid grid-cols-3 gap-2.5 w-full">
+        <button id="btnKeep" type="button" class="action-btn action-btn-keep text-sm font-bold" aria-label="Keep">
+          Keep
+        </button>
+
+        <button id="btnUndo" type="button" class="action-btn action-btn-undo text-sm font-semibold" aria-label="Undo" disabled>
+          Undo
+        </button>
+
+        <button id="btnDelete" type="button" class="action-btn action-btn-delete text-sm font-bold" aria-label="Delete">
+          Delete
+        </button>
+      </div>
+
+      <button id="switchSourceBtn" type="button" class="text-xs font-medium py-1 mx-auto cursor-pointer hover:text-white transition-colors" style="color: var(--ink-muted);">
+        Change Folder
+      </button>
+    </footer>
+
+    <!-- Trash Drawer -->
+    <div id="drawerBackdrop" class="modal-backdrop" aria-hidden="true"></div>
+    <aside id="trashDrawer" class="drawer-panel" role="dialog" aria-modal="true" aria-labelledby="drawerTitle">
+      <!-- Drawer Header -->
+      <div class="px-4 py-3.5 flex items-center justify-between shrink-0" style="border-bottom: 1px solid var(--border);">
+        <div>
+          <h2 id="drawerTitle" class="text-base font-bold tracking-tight">Trash</h2>
+          <p id="drawerSubtitle" class="font-mono-tabular text-xs mt-0.5" style="color: var(--ink-muted);">0 photos (0.0 MB)</p>
+        </div>
+        <button id="closeDrawerBtn" type="button" class="elevated-pill px-3.5 py-2 rounded-full text-xs font-semibold cursor-pointer" aria-label="Close">
+          Close
+        </button>
+      </div>
+
+      <!-- Review Only Notice (No dots) -->
+      <div id="reviewModeBanner" class="hidden mx-4 mt-3.5 p-3 rounded-xl text-xs leading-relaxed shrink-0" style="background-color: var(--warn-wash); border: 1px solid rgba(245, 158, 11, 0.3);">
+        <div class="font-semibold mb-0.5" style="color: var(--warn);">Review Only</div>
+        <p style="color: var(--ink-muted);">
+          Copy or save this list, then delete them in your Photos app.
+        </p>
+      </div>
+
+      <!-- Scrollable Grid -->
+      <div id="trashListContainer" class="flex-1 overflow-y-auto p-4 min-h-0"></div>
+
+      <!-- Drawer Footer -->
+      <div class="p-4 shrink-0" style="border-top: 1px solid var(--border); background-color: var(--bg);">
+        <!-- Live Delete Footer -->
+        <div id="liveDeleteFooter" class="hidden">
+          <div id="deleteDefaultState" class="flex items-center justify-between gap-3">
+            <div class="text-xs font-mono-tabular" style="color: var(--ink-muted);">
+              Free <span id="footerReclaimSize" class="font-semibold" style="color: var(--ink);">0.0 MB</span>
+            </div>
+            <button id="deleteTriggerBtn" type="button" class="min-h-[48px] px-5 rounded-xl text-sm font-bold cursor-pointer disabled:opacity-35 disabled:cursor-not-allowed" style="background-color: var(--delete-wash); color: var(--delete); border: 1px solid rgba(239, 68, 68, 0.35);">
+              Delete All
+            </button>
+          </div>
+
+          <div id="deleteConfirmState" class="hidden">
+            <p class="text-xs mb-3 leading-relaxed" style="color: var(--ink-muted);">
+              Delete <span id="confirmCountText" class="font-mono-tabular font-semibold" style="color: var(--ink);">0</span> photos from storage? This cannot be undone.
+            </p>
+            <div class="grid grid-cols-2 gap-2.5">
+              <button id="cancelDeleteBtn" type="button" class="elevated-pill min-h-[48px] px-3 rounded-xl text-sm font-semibold cursor-pointer" style="color: var(--ink);">
+                Cancel
+              </button>
+              <button id="confirmDeleteBtn" type="button" class="min-h-[48px] px-3 rounded-xl text-sm font-bold cursor-pointer" style="background-color: var(--delete); color: #0B0B0D;">
+                Delete All
+              </button>
+            </div>
+          </div>
+
+          <div id="deleteProgressState" class="hidden">
+            <div class="flex items-center justify-between text-xs mb-2">
+              <span style="color: var(--ink);">Deleting</span>
+              <span id="deleteProgressText" class="font-mono-tabular" style="color: var(--ink-muted);">0 / 0</span>
+            </div>
+            <div class="w-full h-2 rounded-full overflow-hidden" style="background-color: var(--surface-elevated);">
+              <div id="deleteProgressBar" class="h-full transition-all duration-150" style="width: 0%; background-color: var(--delete);"></div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Review Only Footer -->
+        <div id="reviewModeFooter" class="hidden">
+          <div class="grid grid-cols-2 gap-2.5">
+            <button id="copyListBtn" type="button" class="elevated-pill min-h-[48px] px-3 rounded-xl text-sm font-semibold cursor-pointer disabled:opacity-35" style="color: var(--ink);">
+              Copy List
+            </button>
+            <button id="exportListBtn" type="button" class="min-h-[48px] px-3 rounded-xl text-sm font-bold cursor-pointer disabled:opacity-35" style="background-color: var(--warn-wash); color: var(--warn); border: 1px solid rgba(245, 158, 11, 0.35);">
+              Save List
+            </button>
+          </div>
+        </div>
+      </div>
+    </aside>
+
+    <!-- Stats Drawer -->
+    <aside id="statsDrawer" class="drawer-panel" role="dialog" aria-modal="true" aria-labelledby="statsDrawerTitle">
+      <!-- Drawer Header -->
+      <div class="px-4 py-3.5 flex items-center justify-between shrink-0" style="border-bottom: 1px solid var(--border);">
+        <div>
+          <h2 id="statsDrawerTitle" class="text-base font-bold tracking-tight">Stats</h2>
+          <p id="statsDrawerSubtitle" class="font-mono-tabular text-xs mt-0.5" style="color: var(--ink-muted);">Total cleanup</p>
+        </div>
+        <button id="closeStatsDrawerBtn" type="button" class="elevated-pill px-3.5 py-2 rounded-full text-xs font-semibold cursor-pointer" aria-label="Close Stats">
+          Close
+        </button>
+      </div>
+
+      <!-- Scrollable Stats Body -->
+      <div class="flex-1 overflow-y-auto p-4 min-h-0 flex flex-col gap-4">
+        <!-- Primary Totals -->
+        <div class="grid grid-cols-2 gap-3">
+          <div class="p-4 rounded-2xl" style="background-color: var(--surface-elevated); border: 1px solid var(--border);">
+            <div class="text-xs font-medium" style="color: var(--ink-muted);">Deleted</div>
+            <div id="statDeletedCount" class="font-mono-tabular text-2xl font-bold mt-1" style="color: var(--delete);">0</div>
+            <div id="statDeletedSub" class="font-mono-tabular text-[11px] mt-1" style="color: var(--ink-muted);">0 items</div>
+          </div>
+
+          <div class="p-4 rounded-2xl" style="background-color: var(--surface-elevated); border: 1px solid var(--border);">
+            <div class="text-xs font-medium" style="color: var(--ink-muted);">Saved</div>
+            <div id="statSavedMb" class="font-mono-tabular text-2xl font-bold mt-1" style="color: var(--keep);">0.0 MB</div>
+            <div id="statSavedSub" class="font-mono-tabular text-[11px] mt-1" style="color: var(--ink-muted);">Storage freed</div>
+          </div>
+        </div>
+
+        <!-- Most Deleted Type -->
+        <div class="p-4 rounded-2xl flex items-center justify-between gap-3" style="background-color: var(--surface-elevated); border: 1px solid var(--border);">
+          <div>
+            <div class="text-xs font-medium" style="color: var(--ink-muted);">Most Deleted</div>
+            <div id="statTopType" class="text-xl font-bold mt-1 tracking-tight" style="color: var(--ink);">None</div>
+          </div>
+          <div class="text-right">
+            <div id="statTopTypeShare" class="font-mono-tabular text-sm font-semibold" style="color: var(--ink);">0%</div>
+            <div id="statTopTypeMeta" class="font-mono-tabular text-xs mt-0.5" style="color: var(--ink-muted);">0 items</div>
+          </div>
+        </div>
+
+        <!-- Breakdown By Type -->
+        <div class="flex flex-col gap-2.5">
+          <div class="flex items-center justify-between px-0.5">
+            <span class="text-xs font-semibold uppercase tracking-wider" style="color: var(--ink-muted);">By Type</span>
+            <span class="text-xs" style="color: var(--ink-muted);">Count and Size</span>
+          </div>
+          <div id="statTypeList" class="flex flex-col gap-2"></div>
+        </div>
+      </div>
+
+      <!-- Stats Footer -->
+      <div class="p-4 shrink-0" style="border-top: 1px solid var(--border); background-color: var(--bg);">
+        <div id="resetStatsDefault" class="flex items-center justify-between gap-3">
+          <span id="statLifetimeNote" class="font-mono-tabular text-xs" style="color: var(--ink-muted);">0 saved in history</span>
+          <button id="resetStatsTriggerBtn" type="button" class="elevated-pill min-h-[44px] px-4 rounded-xl text-xs font-semibold cursor-pointer" style="color: var(--ink);" disabled>
+            Reset Stats
+          </button>
+        </div>
+
+        <div id="resetStatsConfirm" class="hidden">
+          <p class="text-xs mb-3 leading-relaxed" style="color: var(--ink-muted);">
+            Clear saved delete history? Items currently in Trash stay unchanged.
+          </p>
+          <div class="grid grid-cols-2 gap-2.5">
+            <button id="cancelResetStatsBtn" type="button" class="elevated-pill min-h-[44px] px-3 rounded-xl text-xs font-semibold cursor-pointer" style="color: var(--ink);">
+              Cancel
+            </button>
+            <button id="confirmResetStatsBtn" type="button" class="min-h-[44px] px-3 rounded-xl text-xs font-bold cursor-pointer" style="background-color: var(--delete); color: #0B0B0D;">
+              Reset
+            </button>
+          </div>
+        </div>
+      </div>
+    </aside>
+
+    <!-- Toast -->
+    <div id="toast" class="toast" role="status" aria-live="polite"></div>
+
+  </div>
+
+  <script>
+    /**
+     * Sweep — Mobile Photo Cleanup
+     * Swipe LEFT  (or ArrowLeft)  = Keep   (#22C55E)
+     * Swipe RIGHT (or ArrowRight) = Delete (#EF4444)
+     * Z key / Undo button         = Undo
+     */
+    (() => {
+      const IMAGE_EXTENSIONS = new Set([
+        'jpg', 'jpeg', 'png', 'webp', 'gif', 'bmp', 'avif', 'heic', 'heif'
+      ]);
+
+      const STATS_STORAGE_KEY = 'sweep_cleanup_stats_v1';
+
+      function createEmptyStats() {
+        return {
+          deletedCount: 0,
+          savedBytes: 0,
+          types: {}
+        };
+      }
+
+      function loadLifetimeStats() {
+        try {
+          const raw = localStorage.getItem(STATS_STORAGE_KEY);
+          if (!raw) return createEmptyStats();
+          const parsed = JSON.parse(raw);
+          return {
+            deletedCount: Number(parsed.deletedCount) || 0,
+            savedBytes: Number(parsed.savedBytes) || 0,
+            types: parsed.types && typeof parsed.types === 'object' ? parsed.types : {}
+          };
+        } catch (err) {
+          return createEmptyStats();
+        }
+      }
+
+      function saveLifetimeStats(stats) {
+        try {
+          localStorage.setItem(STATS_STORAGE_KEY, JSON.stringify(stats));
+        } catch (err) {
+          // Ignore storage quota or sandbox restrictions
+        }
+      }
+
+      function getPhotoType(item) {
+        const name = item && item.fileName ? item.fileName : '';
+        const parts = name.split('.');
+        let ext = parts.length > 1 ? parts.pop().toLowerCase().trim() : '';
+
+        if (!ext && item && item.file && item.file.type) {
+          const mimePart = item.file.type.split('/')[1] || '';
+          ext = mimePart.toLowerCase().trim();
+        }
+
+        if (ext === 'jpeg' || ext === 'jpg') return 'JPG';
+        if (ext === 'heif' || ext === 'heic') return 'HEIC';
+        if (ext === 'png') return 'PNG';
+        if (ext === 'webp') return 'WEBP';
+        if (ext === 'gif') return 'GIF';
+        if (ext === 'avif') return 'AVIF';
+        if (ext === 'bmp') return 'BMP';
+        if (ext) return ext.toUpperCase();
+        return 'OTHER';
+      }
+
+      function addItemToStats(target, item) {
+        const type = getPhotoType(item);
+        const size = item.fileSize || 0;
+        target.deletedCount += 1;
+        target.savedBytes += size;
+        if (!target.types[type]) {
+          target.types[type] = { count: 0, bytes: 0 };
+        }
+        target.types[type].count += 1;
+        target.types[type].bytes += size;
+      }
+
+      function mergeStatsWithItems(baseStats, items) {
+        const merged = {
+          deletedCount: baseStats.deletedCount || 0,
+          savedBytes: baseStats.savedBytes || 0,
+          types: {}
+        };
+
+        Object.entries(baseStats.types || {}).forEach(([type, data]) => {
+          merged.types[type] = {
+            count: Number(data.count) || 0,
+            bytes: Number(data.bytes) || 0
+          };
+        });
+
+        items.forEach((item) => addItemToStats(merged, item));
+        return merged;
+      }
+
+      function getSortedTypes(typesMap) {
+        return Object.entries(typesMap)
+          .filter(([, data]) => data.count > 0)
+          .sort((a, b) => b[1].count - a[1].count || b[1].bytes - a[1].bytes);
+      }
+
+      const state = {
+        mode: null,          // null | 'live' | 'review'
+        rootDirHandle: null,
+        deck: [],
+        kept: [],
+        trash: [],
+        history: [],
+        lifetimeStats: loadLifetimeStats(),
+        sessionDeleted: createEmptyStats(),
+        isAnimating: false,
+        isScanning: false,
+        isDeleting: false,
+        drawerOpen: false,
+        statsDrawerOpen: false
+      };
+
+      const el = {
+        fileInput: document.getElementById('fileInput'),
+        dropOverlay: document.getElementById('dropOverlay'),
+        progressCounter: document.getElementById('progressCounter'),
+        statsPillBtn: document.getElementById('statsPillBtn'),
+        trashPillBtn: document.getElementById('trashPillBtn'),
+        trashPillCount: document.getElementById('trashPillCount'),
+
+        startSection: document.getElementById('startSection'),
+        envNotice: document.getElementById('envNotice'),
+        envNoticeTitle: document.getElementById('envNoticeTitle'),
+        envNoticeBody: document.getElementById('envNoticeBody'),
+        openFolderBtn: document.getElementById('openFolderBtn'),
+        selectPhotosBtn: document.getElementById('selectPhotosBtn'),
+
+        scanningSection: document.getElementById('scanningSection'),
+        scanCountText: document.getElementById('scanCountText'),
+
+        deckSection: document.getElementById('deckSection'),
+        modeBadge: document.getElementById('modeBadge'),
+        deckStage: document.getElementById('deckStage'),
+
+        completionSection: document.getElementById('completionSection'),
+        summaryKept: document.getElementById('summaryKept'),
+        summaryTrash: document.getElementById('summaryTrash'),
+        summarySize: document.getElementById('summarySize'),
+        summaryTopType: document.getElementById('summaryTopType'),
+        summaryReviewTrashBtn: document.getElementById('summaryReviewTrashBtn'),
+        summaryReviewCount: document.getElementById('summaryReviewCount'),
+        summaryNewFolderBtn: document.getElementById('summaryNewFolderBtn'),
+
+        bottomControls: document.getElementById('bottomControls'),
+        btnKeep: document.getElementById('btnKeep'),
+        btnUndo: document.getElementById('btnUndo'),
+        btnDelete: document.getElementById('btnDelete'),
+        switchSourceBtn: document.getElementById('switchSourceBtn'),
+
+        drawerBackdrop: document.getElementById('drawerBackdrop'),
+        trashDrawer: document.getElementById('trashDrawer'),
+        closeDrawerBtn: document.getElementById('closeDrawerBtn'),
+        drawerSubtitle: document.getElementById('drawerSubtitle'),
+        reviewModeBanner: document.getElementById('reviewModeBanner'),
+        trashListContainer: document.getElementById('trashListContainer'),
+
+        liveDeleteFooter: document.getElementById('liveDeleteFooter'),
+        deleteDefaultState: document.getElementById('deleteDefaultState'),
+        footerReclaimSize: document.getElementById('footerReclaimSize'),
+        deleteTriggerBtn: document.getElementById('deleteTriggerBtn'),
+        deleteConfirmState: document.getElementById('deleteConfirmState'),
+        confirmCountText: document.getElementById('confirmCountText'),
+        cancelDeleteBtn: document.getElementById('cancelDeleteBtn'),
+        confirmDeleteBtn: document.getElementById('confirmDeleteBtn'),
+        deleteProgressState: document.getElementById('deleteProgressState'),
+        deleteProgressText: document.getElementById('deleteProgressText'),
+        deleteProgressBar: document.getElementById('deleteProgressBar'),
+
+        reviewModeFooter: document.getElementById('reviewModeFooter'),
+        copyListBtn: document.getElementById('copyListBtn'),
+        exportListBtn: document.getElementById('exportListBtn'),
+
+        statsDrawer: document.getElementById('statsDrawer'),
+        closeStatsDrawerBtn: document.getElementById('closeStatsDrawerBtn'),
+        statsDrawerSubtitle: document.getElementById('statsDrawerSubtitle'),
+        statDeletedCount: document.getElementById('statDeletedCount'),
+        statDeletedSub: document.getElementById('statDeletedSub'),
+        statSavedMb: document.getElementById('statSavedMb'),
+        statSavedSub: document.getElementById('statSavedSub'),
+        statTopType: document.getElementById('statTopType'),
+        statTopTypeShare: document.getElementById('statTopTypeShare'),
+        statTopTypeMeta: document.getElementById('statTopTypeMeta'),
+        statTypeList: document.getElementById('statTypeList'),
+        resetStatsDefault: document.getElementById('resetStatsDefault'),
+        statLifetimeNote: document.getElementById('statLifetimeNote'),
+        resetStatsTriggerBtn: document.getElementById('resetStatsTriggerBtn'),
+        resetStatsConfirm: document.getElementById('resetStatsConfirm'),
+        cancelResetStatsBtn: document.getElementById('cancelResetStatsBtn'),
+        confirmResetStatsBtn: document.getElementById('confirmResetStatsBtn'),
+
+        toast: document.getElementById('toast')
+      };
+
+      let toastTimer = null;
+      function showToast(message) {
+        el.toast.textContent = message;
+        el.toast.classList.add('show');
+        clearTimeout(toastTimer);
+        toastTimer = setTimeout(() => {
+          el.toast.classList.remove('show');
+        }, 2400);
+      }
+
+      function formatBytes(bytes) {
+        if (!bytes || bytes <= 0) return '0.0 MB';
+        const kb = bytes / 1024;
+        if (kb < 1024) return `${kb.toFixed(0)} KB`;
+        const mb = kb / 1024;
+        if (mb < 1024) return `${mb.toFixed(1)} MB`;
+        return `${(mb / 1024).toFixed(2)} GB`;
+      }
+
+      function formatDate(timestamp) {
+        if (!timestamp) return 'Unknown date';
+        return new Date(timestamp).toLocaleDateString('en-US', {
+          month: 'short',
+          day: 'numeric',
+          year: 'numeric'
+        });
+      }
+
+      function isImageFile(fileName, mimeType) {
+        if (mimeType && mimeType.startsWith('image/')) return true;
+        const ext = (fileName.split('.').pop() || '').toLowerCase();
+        return IMAGE_EXTENSIONS.has(ext);
+      }
+
+      function escapeHtml(str) {
+        return String(str)
+          .replace(/&/g, '&amp;')
+          .replace(/</g, '&lt;')
+          .replace(/>/g, '&gt;')
+          .replace(/"/g, '&quot;');
+      }
+
+      function getTrashBytes() {
+        return state.trash.reduce((sum, item) => sum + (item.fileSize || 0), 0);
+      }
+
+      function ensureObjectUrl(item) {
+        if (!item.objectUrl && item.file) {
+          item.objectUrl = URL.createObjectURL(item.file);
+        }
+        return item.objectUrl || '';
+      }
+
+      function revokeItemUrl(item) {
+        if (item && item.objectUrl) {
+          URL.revokeObjectURL(item.objectUrl);
+          item.objectUrl = null;
+        }
+      }
+
+      function resetSession() {
+        [...state.deck, ...state.kept, ...state.trash].forEach(revokeItemUrl);
+        state.mode = null;
+        state.rootDirHandle = null;
+        state.deck = [];
+        state.kept = [];
+        state.trash = [];
+        state.history = [];
+        state.sessionDeleted = createEmptyStats();
+        state.isAnimating = false;
+        state.isScanning = false;
+        state.isDeleting = false;
+        renderAll();
+      }
+
+      function showEnvNotice(title, body) {
+        el.envNoticeTitle.textContent = title;
+        el.envNoticeBody.textContent = body;
+        el.envNotice.classList.remove('hidden');
+      }
+
+      function detectCapabilities() {
+        if (typeof window.showDirectoryPicker !== 'function') {
+          el.openFolderBtn.disabled = true;
+          el.openFolderBtn.style.opacity = '0.4';
+          el.openFolderBtn.style.cursor = 'not-allowed';
+          showEnvNotice(
+            'Review Only',
+            'This browser cannot delete files directly. Use Pick Photos to sort and save a delete list.'
+          );
+        }
+      }
+
+      async function openPhotoFolder() {
+        if (typeof window.showDirectoryPicker !== 'function') {
+          showToast('Use Pick Photos in this browser');
+          return;
+        }
+
+        try {
+          const dirHandle = await window.showDirectoryPicker({ mode: 'readwrite' });
+
+          resetSession();
+          state.mode = 'live';
+          state.rootDirHandle = dirHandle;
+          state.isScanning = true;
+          el.scanCountText.textContent = '0 found';
+          renderAll();
+
+          const foundItems = [];
+
+          async function scanDirectory(handle, prefixPath) {
+            for await (const [name, entry] of handle.entries()) {
+              if (entry.kind === 'file') {
+                if (isImageFile(name, '')) {
+                  try {
+                    const file = await entry.getFile();
+                    if (isImageFile(file.name, file.type)) {
+                      foundItems.push({
+                        id: `fs-${Date.now()}-${foundItems.length}-${Math.random().toString(36).slice(2, 6)}`,
+                        parentHandle: handle,
+                        fileHandle: entry,
+                        file,
+                        fileName: name,
+                        relativePath: prefixPath ? `${prefixPath}/${name}` : name,
+                        fileSize: file.size,
+                        lastModified: file.lastModified,
+                        objectUrl: null
+                      });
+                      if (foundItems.length % 5 === 0 || foundItems.length < 10) {
+                        el.scanCountText.textContent = `${foundItems.length} found`;
+                      }
+                    }
+                  } catch (fileErr) {
+                    // Skip unreadable files
+                  }
+                }
+              }
+            }
+          }
+
+          await scanDirectory(dirHandle, '');
+          foundItems.sort((a, b) => (b.lastModified || 0) - (a.lastModified || 0));
+          state.isScanning = false;
+
+          if (foundItems.length === 0) {
+            state.mode = null;
+            state.rootDirHandle = null;
+            renderAll();
+            showToast('No photos found');
+            return;
+          }
+
+          state.deck = foundItems;
+          renderAll();
+          showToast(`${foundItems.length} photos ready`);
+        } catch (err) {
+          state.isScanning = false;
+          renderAll();
+
+          if (err && err.name === 'AbortError') return;
+
+          if (err && err.name === 'SecurityError') {
+            showEnvNotice(
+              'Review Only',
+              'Folder access is blocked in preview. Open this file in Chrome or Edge for Live Delete, or use Pick Photos now.'
+            );
+            showToast('Use Pick Photos in preview');
+            return;
+          }
+
+          showToast('Could not open folder');
+        }
+      }
+
+      function loadFilesInReviewMode(fileList) {
+        const files = Array.from(fileList).filter((f) => isImageFile(f.name, f.type));
+        if (files.length === 0) {
+          showToast('No photos selected');
+          return;
+        }
+
+        if (state.mode !== 'review') {
+          resetSession();
+          state.mode = 'review';
+        }
+
+        const newItems = files.map((file, idx) => ({
+          id: `file-${Date.now()}-${idx}-${Math.random().toString(36).slice(2, 6)}`,
+          parentHandle: null,
+          fileHandle: null,
+          file,
+          fileName: file.name,
+          relativePath: file.webkitRelativePath || file.name,
+          fileSize: file.size,
+          lastModified: file.lastModified,
+          objectUrl: null
+        }));
+
+        newItems.sort((a, b) => (b.lastModified || 0) - (a.lastModified || 0));
+        state.deck = [...newItems, ...state.deck];
+        renderAll();
+        showToast(`${newItems.length} photos ready`);
+      }
+
+      function renderAll() {
+        const hasSession = state.mode !== null;
+        const reviewedCount = state.kept.length + state.trash.length;
+        const totalCount = reviewedCount + state.deck.length;
+
+        if (hasSession && !state.isScanning) {
+          el.progressCounter.classList.remove('hidden');
+          const currentNum = state.deck.length > 0 ? reviewedCount + 1 : totalCount;
+          el.progressCounter.textContent = `${currentNum} / ${totalCount}`;
+
+          el.modeBadge.classList.remove('mode-pill-live', 'mode-pill-review');
+          if (state.mode === 'live') {
+            el.modeBadge.classList.add('mode-pill-live');
+            el.modeBadge.textContent = 'Live Delete';
+          } else {
+            el.modeBadge.classList.add('mode-pill-review');
+            el.modeBadge.textContent = 'Review Only';
+          }
+        } else {
+          el.progressCounter.classList.add('hidden');
+        }
+
+        const trashCount = state.trash.length;
+        const trashBytes = getTrashBytes();
+        el.trashPillCount.textContent = `(${trashCount})`;
+
+        el.startSection.classList.add('hidden');
+        el.scanningSection.classList.add('hidden');
+        el.deckSection.classList.add('hidden');
+        el.completionSection.classList.add('hidden');
+        el.bottomControls.classList.add('hidden');
+
+        if (state.isScanning) {
+          el.scanningSection.classList.remove('hidden');
+        } else if (!hasSession) {
+          el.startSection.classList.remove('hidden');
+        } else if (state.deck.length > 0) {
+          el.deckSection.classList.remove('hidden');
+          el.bottomControls.classList.remove('hidden');
+          el.btnUndo.disabled = state.history.length === 0;
+          el.btnKeep.disabled = false;
+          el.btnDelete.disabled = false;
+          renderDeck();
+        } else {
+          const sessionStats = mergeStatsWithItems(state.sessionDeleted, state.trash);
+          const sessionTypes = getSortedTypes(sessionStats.types);
+          const topTypeLabel = sessionTypes.length > 0 ? sessionTypes[0][0] : 'None';
+
+          el.completionSection.classList.remove('hidden');
+          el.summaryKept.textContent = String(state.kept.length);
+          el.summaryTrash.textContent = String(sessionStats.deletedCount);
+          el.summarySize.textContent = formatBytes(sessionStats.savedBytes);
+          el.summaryTopType.textContent = topTypeLabel;
+          el.summaryReviewCount.textContent = String(trashCount);
+          el.summaryReviewTrashBtn.style.display = trashCount > 0 ? 'block' : 'none';
+        }
+
+        if (state.drawerOpen) {
+          renderTrashDrawer();
+        }
+        if (state.statsDrawerOpen) {
+          renderStatsDrawer();
+        }
+      }
+
+      function renderDeck() {
+        el.deckStage.innerHTML = '';
+        if (state.deck.length === 0) return;
+
+        const visibleCount = Math.min(3, state.deck.length);
+        for (let i = visibleCount - 1; i >= 0; i--) {
+          el.deckStage.appendChild(createCardElement(state.deck[i], i));
+        }
+      }
+
+      function createCardElement(item, stackIndex) {
+        const card = document.createElement('div');
+        card.className = 'photo-card';
+        card.dataset.id = item.id;
+
+        if (stackIndex === 0) card.classList.add('is-top');
+        else if (stackIndex === 1) card.classList.add('stack-1');
+        else card.classList.add('stack-2');
+
+        const img = document.createElement('img');
+        img.src = ensureObjectUrl(item);
+        img.alt = item.fileName;
+        img.draggable = false;
+
+        const tint = document.createElement('div');
+        tint.className = 'swipe-tint';
+
+        const keepBadge = document.createElement('div');
+        keepBadge.className = 'swipe-badge keep-badge';
+        keepBadge.textContent = 'KEEP';
+
+        const deleteBadge = document.createElement('div');
+        deleteBadge.className = 'swipe-badge delete-badge';
+        deleteBadge.textContent = 'DELETE';
+
+        const scrim = document.createElement('div');
+        scrim.className = 'card-scrim';
+        scrim.innerHTML = `
+          <div class="flex items-end justify-between gap-3">
+            <div class="min-w-0">
+              <div class="text-sm font-semibold truncate" style="color: var(--ink);" title="${escapeHtml(item.relativePath)}">${escapeHtml(item.fileName)}</div>
+              <div class="font-mono-tabular text-xs mt-0.5 truncate" style="color: var(--ink-muted);">${escapeHtml(formatDate(item.lastModified))}</div>
+            </div>
+            <div class="font-mono-tabular text-xs px-2 py-1 rounded-md shrink-0" style="background: rgba(11, 11, 13, 0.78); border: 1px solid var(--border); color: var(--ink);">
+              ${formatBytes(item.fileSize)}
+            </div>
+          </div>
+        `;
+
+        card.appendChild(img);
+        card.appendChild(tint);
+        card.appendChild(keepBadge);
+        card.appendChild(deleteBadge);
+        card.appendChild(scrim);
+
+        if (stackIndex === 0) {
+          attachSwipePhysics(card, tint, keepBadge, deleteBadge);
+        }
+
+        return card;
+      }
+
+      function attachSwipePhysics(card, tint, keepBadge, deleteBadge) {
+        let isDragging = false;
+        let startX = 0;
+        let startY = 0;
+        let currentX = 0;
+        let currentY = 0;
+        let startTime = 0;
+
+        const SWIPE_THRESHOLD = 95;
+        const VELOCITY_THRESHOLD = 0.5;
+
+        card.addEventListener('pointerdown', (e) => {
+          if (state.isAnimating || e.button > 0) return;
+          isDragging = true;
+          startX = e.clientX;
+          startY = e.clientY;
+          currentX = 0;
+          currentY = 0;
+          startTime = performance.now();
+
+          card.classList.remove('is-returning');
+          card.classList.add('is-dragging');
+          card.setPointerCapture(e.pointerId);
+        });
+
+        card.addEventListener('pointermove', (e) => {
+          if (!isDragging) return;
+          currentX = e.clientX - startX;
+          currentY = (e.clientY - startY) * 0.18;
+
+          const rotation = currentX * 0.045;
+          card.style.transform = `translate3d(${currentX}px, ${currentY}px, 0) rotate(${rotation}deg)`;
+
+          const progress = Math.min(1, Math.abs(currentX) / SWIPE_THRESHOLD);
+
+          // Smoothly lift and scale cards behind the top card as you drag
+          const next1 = el.deckStage.querySelector('.photo-card.stack-1');
+          const next2 = el.deckStage.querySelector('.photo-card.stack-2');
+          if (next1) {
+            next1.classList.add('is-dragging-back');
+            next1.style.transform = `scale(${0.95 + progress * 0.05}) translateY(${12 - progress * 12}px)`;
+            next1.style.opacity = String(0.6 + progress * 0.4);
+          }
+          if (next2) {
+            next2.classList.add('is-dragging-back');
+            next2.style.transform = `scale(${0.90 + progress * 0.05}) translateY(${24 - progress * 12}px)`;
+            next2.style.opacity = String(0.28 + progress * 0.32);
+          }
+
+          if (currentX < -8) {
+            keepBadge.style.opacity = String(progress);
+            keepBadge.style.transform = `scale(${0.92 + progress * 0.08})`;
+            deleteBadge.style.opacity = '0';
+            tint.style.background = 'linear-gradient(120deg, rgba(34, 197, 94, 0.25) 0%, rgba(34, 197, 94, 0) 65%)';
+            tint.style.opacity = String(progress * 0.85);
+          } else if (currentX > 8) {
+            deleteBadge.style.opacity = String(progress);
+            deleteBadge.style.transform = `scale(${0.92 + progress * 0.08})`;
+            keepBadge.style.opacity = '0';
+            tint.style.background = 'linear-gradient(240deg, rgba(239, 68, 68, 0.28) 0%, rgba(239, 68, 68, 0) 65%)';
+            tint.style.opacity = String(progress * 0.85);
+          } else {
+            keepBadge.style.opacity = '0';
+            deleteBadge.style.opacity = '0';
+            tint.style.opacity = '0';
+          }
+        });
+
+        function finishDrag(e) {
+          if (!isDragging) return;
+          isDragging = false;
+          card.classList.remove('is-dragging');
+          if (card.hasPointerCapture(e.pointerId)) {
+            card.releasePointerCapture(e.pointerId);
+          }
+
+          const next1 = el.deckStage.querySelector('.photo-card.stack-1');
+          const next2 = el.deckStage.querySelector('.photo-card.stack-2');
+          if (next1) next1.classList.remove('is-dragging-back');
+          if (next2) next2.classList.remove('is-dragging-back');
+
+          const elapsed = Math.max(1, performance.now() - startTime);
+          const velocity = Math.abs(currentX) / elapsed;
+
+          if (currentX <= -SWIPE_THRESHOLD || (currentX < -34 && velocity >= VELOCITY_THRESHOLD)) {
+            commitSwipe('keep', card, keepBadge, deleteBadge, tint);
+          } else if (currentX >= SWIPE_THRESHOLD || (currentX > 34 && velocity >= VELOCITY_THRESHOLD)) {
+            commitSwipe('delete', card, keepBadge, deleteBadge, tint);
+          } else {
+            card.classList.add('is-returning');
+            card.style.transform = 'translate3d(0, 0, 0) rotate(0deg)';
+            keepBadge.style.opacity = '0';
+            deleteBadge.style.opacity = '0';
+            tint.style.opacity = '0';
+            if (next1) {
+              next1.style.transform = '';
+              next1.style.opacity = '';
+            }
+            if (next2) {
+              next2.style.transform = '';
+              next2.style.opacity = '';
+            }
+          }
+        }
+
+        card.addEventListener('pointerup', finishDrag);
+        card.addEventListener('pointercancel', finishDrag);
+      }
+
+      function commitSwipe(action, cardEl, keepBadge, deleteBadge, tint) {
+        if (state.isAnimating || state.deck.length === 0) return;
+        state.isAnimating = true;
+
+        const topCard = cardEl || el.deckStage.querySelector('.photo-card.is-top');
+        if (!topCard) {
+          state.isAnimating = false;
+          return;
+        }
+
+        const kb = keepBadge || topCard.querySelector('.keep-badge');
+        const db = deleteBadge || topCard.querySelector('.delete-badge');
+        const tt = tint || topCard.querySelector('.swipe-tint');
+
+        if (action === 'keep') {
+          if (kb) kb.style.opacity = '1';
+          if (db) db.style.opacity = '0';
+          if (tt) {
+            tt.style.background = 'linear-gradient(120deg, rgba(34, 197, 94, 0.25) 0%, rgba(34, 197, 94, 0) 65%)';
+            tt.style.opacity = '0.9';
+          }
+        } else {
+          if (db) db.style.opacity = '1';
+          if (kb) kb.style.opacity = '0';
+          if (tt) {
+            tt.style.background = 'linear-gradient(240deg, rgba(239, 68, 68, 0.28) 0%, rgba(239, 68, 68, 0) 65%)';
+            tt.style.opacity = '0.9';
+          }
+        }
+
+        const next1 = el.deckStage.querySelector('.photo-card.stack-1');
+        const next2 = el.deckStage.querySelector('.photo-card.stack-2');
+        if (next1) {
+          next1.classList.remove('is-dragging-back');
+          next1.style.transform = 'scale(1) translateY(0)';
+          next1.style.opacity = '1';
+        }
+        if (next2) {
+          next2.classList.remove('is-dragging-back');
+          next2.style.transform = 'scale(0.95) translateY(12px)';
+          next2.style.opacity = '0.6';
+        }
+
+        const exitX = action === 'keep' ? -520 : 520;
+        const exitRot = action === 'keep' ? -18 : 18;
+
+        topCard.classList.remove('is-returning');
+        topCard.classList.add('is-exiting');
+        topCard.style.transform = `translate3d(${exitX}px, 20px, 0) rotate(${exitRot}deg)`;
+        topCard.style.opacity = '0';
+
+        const prefersReduced = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+        const delay = prefersReduced ? 20 : 300;
+        setTimeout(() => {
+          const item = state.deck.shift();
+          if (item) {
+            if (action === 'keep') {
+              state.kept.push(item);
+              revokeItemUrl(item);
+            } else {
+              state.trash.push(item);
+            }
+            state.history.push({ item, action });
+          }
+          state.isAnimating = false;
+          renderAll();
+        }, delay);
+      }
+
+      function undoLastSwipe() {
+        if (state.isAnimating || state.history.length === 0) return;
+
+        const last = state.history.pop();
+        if (last.action === 'keep') {
+          state.kept = state.kept.filter((p) => p.id !== last.item.id);
+        } else {
+          state.trash = state.trash.filter((p) => p.id !== last.item.id);
+        }
+
+        state.deck.unshift(last.item);
+        renderAll();
+        showToast('Restored');
+      }
+
+      function openTrashDrawer() {
+        if (state.statsDrawerOpen) closeStatsDrawer();
+        state.drawerOpen = true;
+        resetDeleteUI();
+        renderTrashDrawer();
+        el.drawerBackdrop.classList.add('open');
+        el.trashDrawer.classList.add('open');
+        el.drawerBackdrop.setAttribute('aria-hidden', 'false');
+      }
+
+      function closeTrashDrawer() {
+        if (state.isDeleting) return;
+        state.drawerOpen = false;
+        resetDeleteUI();
+        el.trashDrawer.classList.remove('open');
+        if (!state.statsDrawerOpen) {
+          el.drawerBackdrop.classList.remove('open');
+          el.drawerBackdrop.setAttribute('aria-hidden', 'true');
+        }
+      }
+
+      function resetStatsUI() {
+        el.resetStatsDefault.classList.remove('hidden');
+        el.resetStatsConfirm.classList.add('hidden');
+      }
+
+      function openStatsDrawer() {
+        if (state.drawerOpen) closeTrashDrawer();
+        state.statsDrawerOpen = true;
+        resetStatsUI();
+        renderStatsDrawer();
+        el.drawerBackdrop.classList.add('open');
+        el.statsDrawer.classList.add('open');
+        el.drawerBackdrop.setAttribute('aria-hidden', 'false');
+      }
+
+      function closeStatsDrawer() {
+        state.statsDrawerOpen = false;
+        resetStatsUI();
+        el.statsDrawer.classList.remove('open');
+        if (!state.drawerOpen) {
+          el.drawerBackdrop.classList.remove('open');
+          el.drawerBackdrop.setAttribute('aria-hidden', 'true');
+        }
+      }
+
+      function closeAllDrawers() {
+        if (state.drawerOpen) closeTrashDrawer();
+        if (state.statsDrawerOpen) closeStatsDrawer();
+      }
+
+      function renderStatsDrawer() {
+        const combined = mergeStatsWithItems(state.lifetimeStats, state.trash);
+        const sortedTypes = getSortedTypes(combined.types);
+        const totalCount = combined.deletedCount;
+        const totalBytes = combined.savedBytes;
+        const savedMbValue = (totalBytes / (1024 * 1024)).toFixed(1);
+
+        el.statDeletedCount.textContent = String(totalCount);
+        el.statDeletedSub.textContent = `${totalCount} item${totalCount === 1 ? '' : 's'}`;
+        el.statSavedMb.textContent = `${savedMbValue} MB`;
+        el.statSavedSub.textContent = totalBytes >= 1024 * 1024 * 1024 ? formatBytes(totalBytes) : 'Storage saved';
+
+        if (state.trash.length > 0 && state.lifetimeStats.deletedCount > 0) {
+          el.statsDrawerSubtitle.textContent = `${state.lifetimeStats.deletedCount} deleted and ${state.trash.length} in Trash`;
+        } else if (state.trash.length > 0) {
+          el.statsDrawerSubtitle.textContent = `${state.trash.length} in Trash`;
+        } else if (state.lifetimeStats.deletedCount > 0) {
+          el.statsDrawerSubtitle.textContent = `${state.lifetimeStats.deletedCount} deleted`;
+        } else {
+          el.statsDrawerSubtitle.textContent = 'Total cleanup';
+        }
+
+        if (sortedTypes.length > 0) {
+          const [topType, topData] = sortedTypes[0];
+          const sharePct = Math.round((topData.count / totalCount) * 100);
+          el.statTopType.textContent = topType;
+          el.statTopTypeShare.textContent = `${sharePct}%`;
+          el.statTopTypeMeta.textContent = `${topData.count} item${topData.count === 1 ? '' : 's'} (${formatBytes(topData.bytes)})`;
+        } else {
+          el.statTopType.textContent = 'None';
+          el.statTopTypeShare.textContent = '0%';
+          el.statTopTypeMeta.textContent = '0 items';
+        }
+
+        if (sortedTypes.length === 0) {
+          el.statTypeList.innerHTML = `
+            <div class="p-6 rounded-2xl text-center" style="background-color: var(--surface-elevated); border: 1px solid var(--border);">
+              <p class="text-sm font-semibold" style="color: var(--ink);">No stats yet</p>
+              <p class="text-xs mt-1" style="color: var(--ink-muted);">Swipe right on photos to see your delete stats.</p>
+            </div>
+          `;
+        } else {
+          el.statTypeList.innerHTML = sortedTypes.map(([type, data]) => {
+            const pct = Math.max(4, Math.round((data.count / totalCount) * 100));
+            return `
+              <div class="p-3.5 rounded-2xl" style="background-color: var(--surface-elevated); border: 1px solid var(--border);">
+                <div class="flex items-center justify-between gap-2 text-xs">
+                  <span class="font-semibold" style="color: var(--ink);">${escapeHtml(type)}</span>
+                  <span class="font-mono-tabular" style="color: var(--ink-muted);">${data.count} item${data.count === 1 ? '' : 's'} (${formatBytes(data.bytes)})</span>
+                </div>
+                <div class="w-full h-1.5 rounded-full overflow-hidden mt-2.5" style="background-color: rgba(255, 255, 255, 0.06);">
+                  <div class="h-full rounded-full" style="width: ${pct}%; background-color: var(--delete);"></div>
+                </div>
+              </div>
+            `;
+          }).join('');
+        }
+
+        const savedHistoryCount = state.lifetimeStats.deletedCount;
+        el.statLifetimeNote.textContent = `${savedHistoryCount} saved in history`;
+        el.resetStatsTriggerBtn.disabled = savedHistoryCount === 0;
+      }
+
+      function resetLifetimeStats() {
+        state.lifetimeStats = createEmptyStats();
+        saveLifetimeStats(state.lifetimeStats);
+        resetStatsUI();
+        renderStatsDrawer();
+        showToast('Stats cleared');
+      }
+
+      function resetDeleteUI() {
+        el.deleteDefaultState.classList.remove('hidden');
+        el.deleteConfirmState.classList.add('hidden');
+        el.deleteProgressState.classList.add('hidden');
+      }
+
+      function renderTrashDrawer() {
+        const count = state.trash.length;
+        const bytes = getTrashBytes();
+
+        el.drawerSubtitle.textContent = `${count} photo${count === 1 ? '' : 's'} (${formatBytes(bytes)})`;
+        el.footerReclaimSize.textContent = formatBytes(bytes);
+        el.confirmCountText.textContent = String(count);
+
+        const isLive = state.mode === 'live';
+        el.reviewModeBanner.classList.toggle('hidden', isLive || state.mode === null);
+        el.liveDeleteFooter.classList.toggle('hidden', !isLive);
+        el.reviewModeFooter.classList.toggle('hidden', isLive);
+
+        el.deleteTriggerBtn.disabled = count === 0;
+        el.copyListBtn.disabled = count === 0;
+        el.exportListBtn.disabled = count === 0;
+
+        if (count === 0) {
+          el.trashListContainer.innerHTML = `
+            <div class="h-full flex flex-col items-center justify-center text-center py-12 px-4">
+              <p class="text-sm font-semibold" style="color: var(--ink);">Trash is empty</p>
+              <p class="text-xs mt-1" style="color: var(--ink-muted);">Swipe right on photos to put them here.</p>
+            </div>
+          `;
+          return;
+        }
+
+        const grid = document.createElement('div');
+        grid.className = 'grid grid-cols-2 gap-3';
+
+        state.trash.forEach((item) => {
+          const tile = document.createElement('div');
+          tile.className = 'rounded-2xl overflow-hidden flex flex-col';
+          tile.style.backgroundColor = 'var(--surface-elevated)';
+          tile.style.border = '1px solid var(--border)';
+
+          const url = ensureObjectUrl(item);
+
+          tile.innerHTML = `
+            <div class="relative aspect-[4/3] w-full overflow-hidden bg-black/40">
+              <img src="${url}" alt="${escapeHtml(item.fileName)}" class="w-full h-full object-cover" loading="lazy" />
+              <span class="font-mono-tabular text-[11px] px-1.5 py-0.5 rounded absolute bottom-1.5 right-1.5" style="background: rgba(11, 11, 13, 0.82); color: var(--ink);">
+                ${formatBytes(item.fileSize)}
+              </span>
+            </div>
+            <div class="p-2.5 flex flex-col gap-2">
+              <div class="text-xs font-medium truncate" style="color: var(--ink);" title="${escapeHtml(item.relativePath)}">${escapeHtml(item.fileName)}</div>
+              <button type="button" data-restore-id="${item.id}" class="w-full py-2 px-2 rounded-lg text-xs font-semibold cursor-pointer" style="background-color: var(--keep-wash); color: var(--keep); border: 1px solid rgba(34, 197, 94, 0.3);">
+                Restore
+              </button>
+            </div>
+          `;
+
+          grid.appendChild(tile);
+        });
+
+        el.trashListContainer.innerHTML = '';
+        el.trashListContainer.appendChild(grid);
+      }
+
+      function restoreFromTrash(itemId) {
+        if (state.isDeleting) return;
+        const idx = state.trash.findIndex((p) => p.id === itemId);
+        if (idx === -1) return;
+
+        const [item] = state.trash.splice(idx, 1);
+        state.history = state.history.filter((h) => h.item.id !== itemId);
+        state.deck.unshift(item);
+
+        resetDeleteUI();
+        renderAll();
+        showToast('Restored');
+      }
+
+      async function executePermanentDelete() {
+        if (state.isDeleting || state.mode !== 'live' || state.trash.length === 0) return;
+
+        try {
+          if (state.rootDirHandle && typeof state.rootDirHandle.queryPermission === 'function') {
+            let perm = await state.rootDirHandle.queryPermission({ mode: 'readwrite' });
+            if (perm !== 'granted') {
+              perm = await state.rootDirHandle.requestPermission({ mode: 'readwrite' });
+            }
+            if (perm !== 'granted') {
+              showToast('Permission needed');
+              resetDeleteUI();
+              return;
+            }
+          }
+        } catch (permErr) {
+          showToast('Permission failed');
+          resetDeleteUI();
+          return;
+        }
+
+        state.isDeleting = true;
+        el.deleteConfirmState.classList.add('hidden');
+        el.deleteProgressState.classList.remove('hidden');
+
+        const queue = [...state.trash];
+        const total = queue.length;
+        let deletedCount = 0;
+        let freedBytes = 0;
+        const failedItems = [];
+
+        for (let i = 0; i < total; i++) {
+          const item = queue[i];
+          el.deleteProgressText.textContent = `${i + 1} / ${total}`;
+          el.deleteProgressBar.style.width = `${Math.round(((i + 1) / total) * 100)}%`;
+
+          try {
+            if (!item.parentHandle) {
+              throw new Error('Missing handle');
+            }
+            await item.parentHandle.removeEntry(item.fileName);
+            revokeItemUrl(item);
+            addItemToStats(state.lifetimeStats, item);
+            addItemToStats(state.sessionDeleted, item);
+            deletedCount++;
+            freedBytes += item.fileSize || 0;
+          } catch (delErr) {
+            failedItems.push(item);
+          }
+        }
+
+        if (deletedCount > 0) {
+          saveLifetimeStats(state.lifetimeStats);
+        }
+
+        const deletedIds = new Set(queue.filter((q) => !failedItems.includes(q)).map((q) => q.id));
+        state.history = state.history.filter((h) => !deletedIds.has(h.item.id));
+        state.trash = failedItems;
+        state.isDeleting = false;
+
+        resetDeleteUI();
+        renderAll();
+
+        if (failedItems.length === 0) {
+          showToast(`Deleted ${deletedCount} (${formatBytes(freedBytes)})`);
+        } else {
+          showToast(`Deleted ${deletedCount}, failed ${failedItems.length}`);
+        }
+      }
+
+      function copyTrashList() {
+        if (state.trash.length === 0) return;
+        const text = state.trash.map((item) => item.relativePath || item.fileName).join('\n');
+
+        const textarea = document.createElement('textarea');
+        textarea.value = text;
+        textarea.style.position = 'fixed';
+        textarea.style.opacity = '0';
+        document.body.appendChild(textarea);
+        textarea.select();
+        try {
+          document.execCommand('copy');
+          showToast('List copied');
+        } catch (err) {
+          showToast('Copy failed');
+        } finally {
+          document.body.removeChild(textarea);
+        }
+      }
+
+      function exportTrashList() {
+        if (state.trash.length === 0) return;
+        const header = `Sweep Delete List (${state.trash.length} photos, ${formatBytes(getTrashBytes())})\n\n`;
+        const body = state.trash.map((item) => `${item.relativePath || item.fileName} (${formatBytes(item.fileSize)})`).join('\n');
+        const blob = new Blob([header + body], { type: 'text/plain;charset=utf-8' });
+        const url = URL.createObjectURL(blob);
+
+        const a = document.createElement('a');
+        a.href = url;
+        a.download = `sweep-delete-list-${new Date().toISOString().slice(0, 10)}.txt`;
+        document.body.appendChild(a);
+        a.click();
+        document.body.removeChild(a);
+        URL.revokeObjectURL(url);
+        showToast('List saved');
+      }
+
+      el.openFolderBtn.addEventListener('click', openPhotoFolder);
+      el.selectPhotosBtn.addEventListener('click', () => el.fileInput.click());
+
+      el.fileInput.addEventListener('change', (e) => {
+        if (e.target.files && e.target.files.length > 0) {
+          loadFilesInReviewMode(e.target.files);
+          e.target.value = '';
+        }
+      });
+
+      el.btnKeep.addEventListener('click', () => commitSwipe('keep'));
+      el.btnDelete.addEventListener('click', () => commitSwipe('delete'));
+      el.btnUndo.addEventListener('click', undoLastSwipe);
+
+      el.switchSourceBtn.addEventListener('click', resetSession);
+      el.summaryNewFolderBtn.addEventListener('click', resetSession);
+
+      el.trashPillBtn.addEventListener('click', openTrashDrawer);
+      el.summaryReviewTrashBtn.addEventListener('click', openTrashDrawer);
+      el.closeDrawerBtn.addEventListener('click', closeTrashDrawer);
+
+      el.statsPillBtn.addEventListener('click', openStatsDrawer);
+      el.closeStatsDrawerBtn.addEventListener('click', closeStatsDrawer);
+      el.drawerBackdrop.addEventListener('click', closeAllDrawers);
+
+      el.resetStatsTriggerBtn.addEventListener('click', () => {
+        if (state.lifetimeStats.deletedCount === 0) return;
+        el.resetStatsDefault.classList.add('hidden');
+        el.resetStatsConfirm.classList.remove('hidden');
+      });
+
+      el.cancelResetStatsBtn.addEventListener('click', resetStatsUI);
+      el.confirmResetStatsBtn.addEventListener('click', resetLifetimeStats);
+
+      el.trashListContainer.addEventListener('click', (e) => {
+        const btn = e.target.closest('[data-restore-id]');
+        if (btn) restoreFromTrash(btn.dataset.restoreId);
+      });
+
+      el.deleteTriggerBtn.addEventListener('click', () => {
+        if (state.trash.length === 0) return;
+        el.deleteDefaultState.classList.add('hidden');
+        el.deleteConfirmState.classList.remove('hidden');
+      });
+
+      el.cancelDeleteBtn.addEventListener('click', resetDeleteUI);
+      el.confirmDeleteBtn.addEventListener('click', executePermanentDelete);
+
+      el.copyListBtn.addEventListener('click', copyTrashList);
+      el.exportListBtn.addEventListener('click', exportTrashList);
+
+      window.addEventListener('keydown', (e) => {
+        if (e.metaKey || e.ctrlKey || e.altKey) return;
+
+        if (e.key === 'Escape' && (state.drawerOpen || state.statsDrawerOpen)) {
+          closeAllDrawers();
+          return;
+        }
+
+        if (state.drawerOpen || state.statsDrawerOpen || state.deck.length === 0) return;
+
+        if (e.key === 'ArrowLeft') {
+          e.preventDefault();
+          commitSwipe('keep');
+        } else if (e.key === 'ArrowRight') {
+          e.preventDefault();
+          commitSwipe('delete');
+        } else if (e.key === 'z' || e.key === 'Z') {
+          e.preventDefault();
+          undoLastSwipe();
+        }
+      });
+
+      let dragCounter = 0;
+      window.addEventListener('dragenter', (e) => {
+        e.preventDefault();
+        dragCounter++;
+        el.dropOverlay.classList.add('active');
+      });
+
+      window.addEventListener('dragover', (e) => {
+        e.preventDefault();
+      });
+
+      window.addEventListener('dragleave', (e) => {
+        e.preventDefault();
+        dragCounter = Math.max(0, dragCounter - 1);
+        if (dragCounter === 0) el.dropOverlay.classList.remove('active');
+      });
+
+      window.addEventListener('drop', (e) => {
+        e.preventDefault();
+        dragCounter = 0;
+        el.dropOverlay.classList.remove('active');
+        if (e.dataTransfer && e.dataTransfer.files && e.dataTransfer.files.length > 0) {
+          loadFilesInReviewMode(e.dataTransfer.files);
+        }
+      });
+
+      detectCapabilities();
+      renderAll();
+    })();
+  </script>
+</body>
+</html>
