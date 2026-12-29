@@ -29,6 +29,7 @@ enum class SweepTab(val label: String) {
   SWIPE("Swipe"),
   KEPT("Kept"),
   BIN("Bin"),
+  SETTINGS("Settings"),
 }
 
 sealed interface UpdateUiState {

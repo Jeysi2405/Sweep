@@ -253,13 +253,13 @@ fun RecycleBinScreen(
         }
       }
 
-      // Secondary floating pill bar (Restore + Delete) directly above the main floating nav bar
+      // Solid, borderless secondary floating bar (Restore + Delete) above the main floating nav bar
       val capsuleShape = RoundedCornerShape(SweepRadius.pill)
       Box(
         modifier = Modifier
           .align(Alignment.BottomCenter)
           .navigationBarsPadding()
-          .padding(start = SweepSpacing.xl, end = SweepSpacing.xl, bottom = 80.dp)
+          .padding(start = SweepSpacing.lg, end = SweepSpacing.lg, bottom = 80.dp)
           .fillMaxWidth()
           .height(56.dp)
           .shadow(
@@ -270,7 +270,6 @@ fun RecycleBinScreen(
           )
           .clip(capsuleShape)
           .background(SweepColors.SurfaceFloating)
-          .border(1.dp, SweepColors.BorderStrong, capsuleShape)
           .padding(SweepSpacing.xs),
         contentAlignment = Alignment.Center,
       ) {
@@ -322,8 +321,7 @@ fun RecycleBinScreen(
                 .weight(1f)
                 .height(SweepSize.touchMin)
                 .clip(RoundedCornerShape(SweepRadius.pill))
-                .background(SweepColors.KeepWash)
-                .border(1.dp, SweepColors.KeepBorder, RoundedCornerShape(SweepRadius.pill))
+                .background(SweepColors.KeepSolidBg)
                 .clickable(onClick = onRestoreAll)
                 .padding(horizontal = SweepSpacing.md),
               horizontalArrangement = Arrangement.Center,

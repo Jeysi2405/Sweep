@@ -8,6 +8,17 @@ data class ReleaseLogEntry(
 object ReleaseChangelog {
   val entries: List<ReleaseLogEntry> = listOf(
     ReleaseLogEntry(
+      version = "1.2.7",
+      notes = listOf(
+        "Made both floating navigation bars solid dark instead of translucent",
+        "Moved Settings into the floating navigation bar as its own tab",
+        "Removed outlines from the top floating action bars on Swipe and Bin screens",
+        "Removed the count pill beside the top bar header",
+        "Moved the folder filter and sort button into the top bar",
+        "Changed the folder picker from a bottom sheet to a dropdown menu",
+      ),
+    ),
+    ReleaseLogEntry(
       version = "1.2.1",
       notes = listOf(
         "Removed stats and replaced the top bar icon with a Phosphor settings gear",
