@@ -45,7 +45,7 @@ object SweepRadius {
 }
 
 /**
- * Accessible touch targets (Apple HIG / Material 3) & floating nav clearance.
+ * Accessible touch targets (Apple HIG / Material 3) & sticky nav clearance.
  */
 object SweepSize {
   val touchMin = 48.dp
@@ -55,8 +55,8 @@ object SweepSize {
   val iconMd = 20.dp
   val iconLg = 24.dp
   val topBarContentHeight = 56.dp
-  val floatingNavBarHeight = 72.dp
-  val floatingNavClearance = 100.dp
+  val stickyNavBarHeight = 72.dp
+  val stickyNavClearance = 88.dp
 }
 
 object SweepColors {

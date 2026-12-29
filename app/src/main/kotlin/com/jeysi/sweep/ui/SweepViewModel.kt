@@ -27,6 +27,7 @@ import kotlinx.coroutines.launch
 
 enum class SweepTab(val label: String) {
   SWIPE("Swipe"),
+  GALLERY("Gallery"),
   KEPT("Kept"),
   BIN("Bin"),
   SETTINGS("Settings"),
@@ -86,9 +87,7 @@ sealed interface SweepEffect {
 }
 
 private data class UndoEntry(
-  val photoId: Long,
-  val previousStatus: DecisionStatus?,
-  val appliedStatus: DecisionStatus,
+  val previousStatuses: Map<Long, DecisionStatus?>,
 )
 
 class SweepViewModel(
@@ -189,13 +188,7 @@ class SweepViewModel(
     val prev = decisions[photo.id]
     decisions[photo.id] = DecisionStatus.BIN
     stateStore.setDecision(photo.id, DecisionStatus.BIN)
-    undoStack.addLast(
-      UndoEntry(
-        photoId = photo.id,
-        previousStatus = prev,
-        appliedStatus = DecisionStatus.BIN,
-      ),
-    )
+    undoStack.addLast(UndoEntry(mapOf(photo.id to prev)))
     recomputeState()
   }
 
@@ -204,25 +197,49 @@ class SweepViewModel(
     val prev = decisions[photo.id]
     decisions[photo.id] = DecisionStatus.KEPT
     stateStore.setDecision(photo.id, DecisionStatus.KEPT)
-    undoStack.addLast(
-      UndoEntry(
-        photoId = photo.id,
-        previousStatus = prev,
-        appliedStatus = DecisionStatus.KEPT,
-      ),
-    )
+    undoStack.addLast(UndoEntry(mapOf(photo.id to prev)))
     recomputeState()
+  }
+
+  fun deletePhotosToBinBatch(photos: List<PhotoItem>) {
+    if (_uiState.value.isDeletingBin || photos.isEmpty()) return
+    val previous = mutableMapOf<Long, DecisionStatus?>()
+    photos.forEach { photo ->
+      previous[photo.id] = decisions[photo.id]
+      decisions[photo.id] = DecisionStatus.BIN
+      stateStore.setDecision(photo.id, DecisionStatus.BIN)
+    }
+    undoStack.addLast(UndoEntry(previous))
+    recomputeState()
+    val count = photos.size
+    _effects.tryEmit(SweepEffect.ShowToast("Moved $count ${if (count == 1) "photo" else "photos"} to Bin"))
+  }
+
+  fun keepPhotosBatch(photos: List<PhotoItem>) {
+    if (_uiState.value.isDeletingBin || photos.isEmpty()) return
+    val previous = mutableMapOf<Long, DecisionStatus?>()
+    photos.forEach { photo ->
+      previous[photo.id] = decisions[photo.id]
+      decisions[photo.id] = DecisionStatus.KEPT
+      stateStore.setDecision(photo.id, DecisionStatus.KEPT)
+    }
+    undoStack.addLast(UndoEntry(previous))
+    recomputeState()
+    val count = photos.size
+    _effects.tryEmit(SweepEffect.ShowToast("Kept $count ${if (count == 1) "photo" else "photos"}"))
   }
 
   fun undoLastSwipe() {
     if (_uiState.value.isDeletingBin) return
     val entry = undoStack.removeLastOrNull() ?: return
-    if (entry.previousStatus == null) {
-      decisions.remove(entry.photoId)
-      stateStore.clearDecision(entry.photoId)
-    } else {
-      decisions[entry.photoId] = entry.previousStatus
-      stateStore.setDecision(entry.photoId, entry.previousStatus)
+    entry.previousStatuses.forEach { (id, prev) ->
+      if (prev == null) {
+        decisions.remove(id)
+        stateStore.clearDecision(id)
+      } else {
+        decisions[id] = prev
+        stateStore.setDecision(id, prev)
+      }
     }
     recomputeState()
     _effects.tryEmit(SweepEffect.ShowToast("Undone"))
@@ -232,9 +249,20 @@ class SweepViewModel(
     if (_uiState.value.isDeletingBin) return
     decisions.remove(photo.id)
     stateStore.clearDecision(photo.id)
-    undoStack.removeAll { it.photoId == photo.id }
+    undoStack.removeAll { photo.id in it.previousStatuses }
     recomputeState()
     _effects.tryEmit(SweepEffect.ShowToast("Restored to deck"))
+  }
+
+  fun restoreFromBinBatch(photos: List<PhotoItem>) {
+    if (_uiState.value.isDeletingBin || photos.isEmpty()) return
+    val ids = photos.mapTo(mutableSetOf()) { it.id }
+    ids.forEach { decisions.remove(it) }
+    stateStore.removeDecisions(ids)
+    undoStack.removeAll { entry -> entry.previousStatuses.keys.any { it in ids } }
+    recomputeState()
+    val count = photos.size
+    _effects.tryEmit(SweepEffect.ShowToast("Restored $count ${if (count == 1) "photo" else "photos"}"))
   }
 
   fun restoreAllFromBin() {
@@ -243,7 +271,7 @@ class SweepViewModel(
     val binIds = current.binPhotos.mapTo(mutableSetOf()) { it.id }
     binIds.forEach { decisions.remove(it) }
     stateStore.removeDecisions(binIds)
-    undoStack.removeAll { it.photoId in binIds }
+    undoStack.removeAll { entry -> entry.previousStatuses.keys.any { it in binIds } }
     recomputeState()
     _effects.tryEmit(SweepEffect.ShowToast("Restored all photos"))
   }
@@ -251,23 +279,51 @@ class SweepViewModel(
   fun removeFromKept(photo: PhotoItem) {
     decisions.remove(photo.id)
     stateStore.clearDecision(photo.id)
-    undoStack.removeAll { it.photoId == photo.id }
+    undoStack.removeAll { photo.id in it.previousStatuses }
     recomputeState()
     _effects.tryEmit(SweepEffect.ShowToast("Moved back to deck"))
+  }
+
+  fun removeFromKeptBatch(photos: List<PhotoItem>) {
+    if (photos.isEmpty()) return
+    val ids = photos.mapTo(mutableSetOf()) { it.id }
+    ids.forEach { decisions.remove(it) }
+    stateStore.removeDecisions(ids)
+    undoStack.removeAll { entry -> entry.previousStatuses.keys.any { it in ids } }
+    recomputeState()
+    val count = photos.size
+    _effects.tryEmit(SweepEffect.ShowToast("Unkept $count ${if (count == 1) "photo" else "photos"}"))
   }
 
   fun moveKeptToBin(photo: PhotoItem) {
     decisions[photo.id] = DecisionStatus.BIN
     stateStore.setDecision(photo.id, DecisionStatus.BIN)
-    undoStack.removeAll { it.photoId == photo.id }
+    undoStack.removeAll { photo.id in it.previousStatuses }
     recomputeState()
     _effects.tryEmit(SweepEffect.ShowToast("Moved to Bin"))
   }
 
+  fun moveKeptToBinBatch(photos: List<PhotoItem>) {
+    if (photos.isEmpty()) return
+    val ids = photos.mapTo(mutableSetOf()) { it.id }
+    photos.forEach { photo ->
+      decisions[photo.id] = DecisionStatus.BIN
+      stateStore.setDecision(photo.id, DecisionStatus.BIN)
+    }
+    undoStack.removeAll { entry -> entry.previousStatuses.keys.any { it in ids } }
+    recomputeState()
+    val count = photos.size
+    _effects.tryEmit(SweepEffect.ShowToast("Moved $count ${if (count == 1) "photo" else "photos"} to Bin"))
+  }
+
   fun emptyBinPermanently() {
+    deleteFromBinPermanently(_uiState.value.binPhotos)
+  }
+
+  fun deleteFromBinPermanently(photos: List<PhotoItem>) {
     val current = _uiState.value
-    if (current.isDeletingBin || current.binPhotos.isEmpty()) return
-    val queue = current.binPhotos.toList()
+    if (current.isDeletingBin || photos.isEmpty()) return
+    val queue = photos.toList()
 
     viewModelScope.launch {
       _uiState.value = _uiState.value.copy(
@@ -288,7 +344,7 @@ class SweepViewModel(
         stateStore.recordDeletedItems(result.deletedPhotos)
         stateStore.removeDecisions(deletedIds)
         deletedIds.forEach { decisions.remove(it) }
-        undoStack.removeAll { it.photoId in deletedIds }
+        undoStack.removeAll { entry -> entry.previousStatuses.keys.any { it in deletedIds } }
         allPhotos = allPhotos.filterNot { it.id in deletedIds }
       }
 
@@ -330,7 +386,7 @@ class SweepViewModel(
     stateStore.recordDeletedItems(photos)
     stateStore.removeDecisions(deletedIds)
     deletedIds.forEach { decisions.remove(it) }
-    undoStack.removeAll { it.photoId in deletedIds }
+    undoStack.removeAll { entry -> entry.previousStatuses.keys.any { it in deletedIds } }
     allPhotos = allPhotos.filterNot { it.id in deletedIds }
     _uiState.value = _uiState.value.copy(lifetimeStats = stateStore.getLifetimeStats())
     recomputeState()
@@ -446,7 +502,7 @@ class SweepViewModel(
     stateStore.clearAllKept()
     val keptIds = decisions.filterValues { it == DecisionStatus.KEPT }.keys.toSet()
     keptIds.forEach { decisions.remove(it) }
-    undoStack.removeAll { it.photoId in keptIds }
+    undoStack.removeAll { entry -> entry.previousStatuses.keys.any { it in keptIds } }
     recomputeState()
     _effects.tryEmit(SweepEffect.ShowToast("Kept history cleared"))
   }

@@ -163,6 +163,35 @@ class SweepViewModelTest {
     assertTrue(emitted.any { it is SweepEffect.ShowToast && it.message == "App is up to date" })
   }
 
+  @Test
+  fun batchKeepDeleteRestoreAndUndoWorkTogether() = runTest {
+    val store = FakeStateStore()
+    val repo = FakePhotoRepository(listOf(p1, p2, p3))
+    val vm = SweepViewModel(store, repo, FakeReleaseUpdater(), "1.5.2")
+
+    vm.refreshPermissionsAndPhotos(hasReadPermission = true, hasAllFilesAccess = true)
+    advanceUntilIdle()
+
+    vm.keepPhotosBatch(listOf(p1, p2))
+    assertEquals(listOf(p3), vm.uiState.value.deckPhotos)
+    assertEquals(2, vm.uiState.value.keptAlbums.first { it.bucketId == null }.photos.size)
+
+    vm.undoLastSwipe()
+    assertEquals(listOf(p1, p2, p3), vm.uiState.value.deckPhotos)
+    assertTrue(vm.uiState.value.keptAlbums.isEmpty())
+
+    vm.deletePhotosToBinBatch(listOf(p1, p2))
+    assertEquals(listOf(p1, p2), vm.uiState.value.binPhotos)
+
+    vm.restoreFromBinBatch(listOf(p1))
+    assertEquals(listOf(p2), vm.uiState.value.binPhotos)
+
+    vm.deleteFromBinPermanently(listOf(p2))
+    advanceUntilIdle()
+    assertTrue(vm.uiState.value.binPhotos.isEmpty())
+    assertEquals(1, vm.uiState.value.lifetimeStats.deletedCount)
+  }
+
   private class FakeStateStore : SweepStateStore {
     private val map = mutableMapOf<Long, DecisionStatus>()
     private val stats = mutableMapOf<String, TypeStat>()

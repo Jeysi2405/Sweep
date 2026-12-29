@@ -30,6 +30,8 @@ object PhosphorIcons {
   @DrawableRes val CaretDownRegular = R.drawable.ph_caret_down_regular
   @DrawableRes val CaretUpRegular = R.drawable.ph_caret_up_regular
   @DrawableRes val SortRegular = R.drawable.ph_sort_regular
+  @DrawableRes val GridRegular = R.drawable.ph_grid_regular
+  @DrawableRes val GridFill = R.drawable.ph_grid_fill
   @DrawableRes val UpdateRegular = R.drawable.ph_update_regular
   @DrawableRes val UpdateFill = R.drawable.ph_update_fill
 }

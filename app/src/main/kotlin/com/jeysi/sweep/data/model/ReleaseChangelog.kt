@@ -19,6 +19,15 @@ data class ReleaseLogEntry(
 object ReleaseChangelog {
   val entries: List<ReleaseLogEntry> = listOf(
     ReleaseLogEntry(
+      version = "1.5.2",
+      notes = listOf(
+        ChangelogItem(ChangelogKind.ADDED, "Added Gallery screen for batch selecting photos"),
+        ChangelogItem(ChangelogKind.ADDED, "Added hold-and-swipe drag gesture to batch select photos across Gallery, Kept, and Bin"),
+        ChangelogItem(ChangelogKind.ADDED, "Added batch Keep, Move to Bin, Unkeep, Restore, and permanent Delete actions"),
+        ChangelogItem(ChangelogKind.CHANGED, "Changed floating navigation bar to a frosted glass sticky navigation bar"),
+      ),
+    ),
+    ReleaseLogEntry(
       version = "1.4.4",
       notes = listOf(
         ChangelogItem(ChangelogKind.REMOVED, "Removed bin and lock overlay icons while swiping cards"),

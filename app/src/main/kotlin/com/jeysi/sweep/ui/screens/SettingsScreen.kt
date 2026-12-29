@@ -90,7 +90,7 @@ fun SettingsScreen(
         start = SweepSpacing.lg,
         end = SweepSpacing.lg,
         top = statusBarTop + topInset + SweepSpacing.sm,
-        bottom = navBarBottom + 116.dp,
+        bottom = navBarBottom + SweepSize.stickyNavClearance,
       ),
     verticalArrangement = Arrangement.spacedBy(SweepSpacing.md),
   ) {

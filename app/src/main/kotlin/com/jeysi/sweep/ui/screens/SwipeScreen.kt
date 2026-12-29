@@ -82,20 +82,16 @@ fun SwipeScreen(
   var swipeProgress by remember { mutableFloatStateOf(0f) }
 
   Box(modifier = modifier.fillMaxSize()) {
-    Box(
-      modifier = Modifier
-        .fillMaxSize()
-        .padding(
-          start = SweepSpacing.lg,
-          end = SweepSpacing.lg,
-          top = statusBarTop + topInset + SweepSpacing.xs,
-        )
-        .navigationBarsPadding()
-        .padding(bottom = 164.dp),
-      contentAlignment = Alignment.Center,
-    ) {
-      when {
-        uiState.isLoadingPhotos && uiState.deckPhotos.isEmpty() -> {
+    when {
+      uiState.isLoadingPhotos && uiState.deckPhotos.isEmpty() -> {
+        Box(
+          modifier = Modifier
+            .fillMaxSize()
+            .padding(top = statusBarTop + topInset)
+            .navigationBarsPadding()
+            .padding(bottom = SweepSize.stickyNavBarHeight),
+          contentAlignment = Alignment.Center,
+        ) {
           Column(horizontalAlignment = Alignment.CenterHorizontally) {
             CircularProgressIndicator(
               color = SweepColors.Ink,
@@ -110,8 +106,18 @@ fun SwipeScreen(
             )
           }
         }
+      }
 
-        uiState.deckPhotos.isEmpty() -> {
+      uiState.deckPhotos.isEmpty() -> {
+        Box(
+          modifier = Modifier
+            .fillMaxSize()
+            .padding(horizontal = SweepSpacing.lg)
+            .padding(top = statusBarTop + topInset)
+            .navigationBarsPadding()
+            .padding(bottom = SweepSize.stickyNavBarHeight),
+          contentAlignment = Alignment.Center,
+        ) {
           AllCaughtUpCard(
             isFilteredFolder = uiState.selectedFolderBucketId != null,
             binCount = uiState.binPhotos.size,
@@ -123,8 +129,21 @@ fun SwipeScreen(
             onOpenKept = onOpenKept,
           )
         }
+      }
 
-        else -> {
+      else -> {
+        Box(
+          modifier = Modifier
+            .fillMaxSize()
+            .padding(
+              start = SweepSpacing.lg,
+              end = SweepSpacing.lg,
+              top = statusBarTop + topInset + SweepSpacing.xs,
+            )
+            .navigationBarsPadding()
+            .padding(bottom = 148.dp),
+          contentAlignment = Alignment.Center,
+        ) {
           SwipeCardDeck(
             photos = uiState.deckPhotos,
             onSwipeLeftDelete = onSwipeLeftDelete,
@@ -136,104 +155,101 @@ fun SwipeScreen(
             modifier = Modifier.fillMaxSize(),
           )
         }
-      }
-    }
 
-    // Screen-edge red fading color when swiping left toward the edge
-    if (swipeProgress < -0.02f) {
-      val intensity = abs(swipeProgress).coerceIn(0f, 1f)
-      Box(
-        modifier = Modifier
-          .fillMaxHeight()
-          .width(72.dp)
-          .align(Alignment.CenterStart)
-          .background(
-            Brush.horizontalGradient(
-              colors = listOf(
-                SweepColors.Delete.copy(alpha = 0.45f * intensity),
-                Color.Transparent,
+        // Screen-edge red fading color when swiping left toward the edge
+        if (swipeProgress < -0.02f) {
+          val intensity = abs(swipeProgress).coerceIn(0f, 1f)
+          Box(
+            modifier = Modifier
+              .fillMaxHeight()
+              .width(72.dp)
+              .align(Alignment.CenterStart)
+              .background(
+                Brush.horizontalGradient(
+                  colors = listOf(
+                    SweepColors.Delete.copy(alpha = 0.45f * intensity),
+                    Color.Transparent,
+                  ),
+                ),
               ),
-            ),
-          ),
-      )
-    }
+          )
+        }
 
-    // Screen-edge green fading color when swiping right toward the edge
-    if (swipeProgress > 0.02f) {
-      val intensity = swipeProgress.coerceIn(0f, 1f)
-      Box(
-        modifier = Modifier
-          .fillMaxHeight()
-          .width(72.dp)
-          .align(Alignment.CenterEnd)
-          .background(
-            Brush.horizontalGradient(
-              colors = listOf(
-                Color.Transparent,
-                SweepColors.Keep.copy(alpha = 0.45f * intensity),
+        // Screen-edge green fading color when swiping right toward the edge
+        if (swipeProgress > 0.02f) {
+          val intensity = swipeProgress.coerceIn(0f, 1f)
+          Box(
+            modifier = Modifier
+              .fillMaxHeight()
+              .width(72.dp)
+              .align(Alignment.CenterEnd)
+              .background(
+                Brush.horizontalGradient(
+                  colors = listOf(
+                    Color.Transparent,
+                    SweepColors.Keep.copy(alpha = 0.45f * intensity),
+                  ),
+                ),
               ),
-            ),
-          ),
-      )
-    }
+          )
+        }
 
-    // Floating action buttons positioned cleanly above the main floating nav bar (no dark container backing)
-    if (uiState.deckPhotos.isNotEmpty()) {
-      val topPhoto = uiState.deckPhotos.firstOrNull()
-      Row(
-        modifier = Modifier
-          .align(Alignment.BottomCenter)
-          .navigationBarsPadding()
-          .padding(start = SweepSpacing.lg, end = SweepSpacing.lg, bottom = 96.dp)
-          .fillMaxWidth()
-          .height(SweepSize.touchMin),
-        horizontalArrangement = Arrangement.spacedBy(SweepSpacing.sm),
-        verticalAlignment = Alignment.CenterVertically,
-      ) {
-        FloatingActionPill(
-          label = "Delete",
-          iconRes = PhosphorIcons.TrashFill,
-          tint = SweepColors.Delete,
-          background = SweepColors.DeleteSolidBg,
-          enabled = topPhoto != null,
-          onClick = {
-            if (topPhoto != null) {
-              haptics.performHapticFeedback(HapticFeedbackType.LongPress)
-              actionCounter++
-              programmaticAction = actionCounter to SwipeDirection.LEFT_DELETE
-            }
-          },
-          modifier = Modifier.weight(1.1f),
-        )
+        val topPhoto = uiState.deckPhotos.firstOrNull()
+        Row(
+          modifier = Modifier
+            .align(Alignment.BottomCenter)
+            .navigationBarsPadding()
+            .padding(start = SweepSpacing.lg, end = SweepSpacing.lg, bottom = 84.dp)
+            .fillMaxWidth()
+            .height(SweepSize.touchMin),
+          horizontalArrangement = Arrangement.spacedBy(SweepSpacing.sm),
+          verticalAlignment = Alignment.CenterVertically,
+        ) {
+          FloatingActionPill(
+            label = "Delete",
+            iconRes = PhosphorIcons.TrashFill,
+            tint = SweepColors.Delete,
+            background = SweepColors.DeleteSolidBg,
+            enabled = topPhoto != null,
+            onClick = {
+              if (topPhoto != null) {
+                haptics.performHapticFeedback(HapticFeedbackType.LongPress)
+                actionCounter++
+                programmaticAction = actionCounter to SwipeDirection.LEFT_DELETE
+              }
+            },
+            modifier = Modifier.weight(1.1f),
+          )
 
-        FloatingActionPill(
-          label = "Undo",
-          iconRes = PhosphorIcons.UndoRegular,
-          tint = SweepColors.Ink,
-          background = SweepColors.NeutralSolidBg,
-          enabled = uiState.canUndo,
-          onClick = {
-            haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
-            onUndo()
-          },
-          modifier = Modifier.weight(0.9f),
-        )
+          FloatingActionPill(
+            label = "Undo",
+            iconRes = PhosphorIcons.UndoRegular,
+            tint = SweepColors.Ink,
+            background = SweepColors.NeutralSolidBg,
+            enabled = uiState.canUndo,
+            onClick = {
+              haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+              onUndo()
+            },
+            modifier = Modifier.weight(0.9f),
+          )
 
-        FloatingActionPill(
-          label = "Keep",
-          iconRes = PhosphorIcons.LockFill,
-          tint = SweepColors.Keep,
-          background = SweepColors.KeepSolidBg,
-          enabled = topPhoto != null,
-          onClick = {
-            if (topPhoto != null) {
-              haptics.performHapticFeedback(HapticFeedbackType.LongPress)
-              actionCounter++
-              programmaticAction = actionCounter to SwipeDirection.RIGHT_KEEP
-            }
-          },
-          modifier = Modifier.weight(1.1f),
-        )
+          FloatingActionPill(
+            label = "Keep",
+            iconRes = PhosphorIcons.LockFill,
+            tint = SweepColors.Keep,
+            background = SweepColors.KeepSolidBg,
+            enabled = topPhoto != null,
+            onClick = {
+              if (topPhoto != null) {
+                haptics.performHapticFeedback(HapticFeedbackType.LongPress)
+                actionCounter++
+                programmaticAction = actionCounter to SwipeDirection.RIGHT_KEEP
+              }
+            },
+            modifier = Modifier.weight(1.1f),
+          )
+        }
       }
     }
   }
@@ -312,7 +328,7 @@ private fun FloatingActionPill(
 }
 
 @Composable
-private fun AllCaughtUpCard(
+internal fun AllCaughtUpCard(
   isFilteredFolder: Boolean,
   binCount: Int,
   keptCount: Int,

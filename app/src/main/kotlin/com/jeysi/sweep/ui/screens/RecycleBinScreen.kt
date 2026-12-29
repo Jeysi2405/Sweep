@@ -26,6 +26,7 @@ import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.GridItemSpan
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.items
+import androidx.compose.foundation.lazy.grid.rememberLazyGridState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.AlertDialog
@@ -43,7 +44,10 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
@@ -55,6 +59,9 @@ import com.jeysi.sweep.data.model.PhotoItem
 import com.jeysi.sweep.ui.components.PhIcon
 import com.jeysi.sweep.ui.components.PhosphorIcons
 import com.jeysi.sweep.ui.components.PhotoPreviewDialog
+import com.jeysi.sweep.ui.components.SelectionCheckBadge
+import com.jeysi.sweep.ui.components.photoGridDragSelect
+import com.jeysi.sweep.ui.components.rememberSelectionScale
 import com.jeysi.sweep.ui.theme.SweepColors
 import com.jeysi.sweep.ui.theme.SweepRadius
 import com.jeysi.sweep.ui.theme.SweepSize
@@ -70,18 +77,31 @@ fun RecycleBinScreen(
   deleteProgressCompleted: Int,
   deleteProgressTotal: Int,
   topInset: Dp,
+  selectedIds: Set<Long>,
+  onSelectedIdsChange: (Set<Long>) -> Unit,
   onRestorePhoto: (PhotoItem) -> Unit,
+  onRestoreBatch: (List<PhotoItem>) -> Unit,
   onRestoreAll: () -> Unit,
+  onDeleteBatchPermanently: (List<PhotoItem>) -> Unit,
   onConfirmEmptyBin: () -> Unit,
   onEnableAllFilesAccess: () -> Unit,
   onGoToSwipe: () -> Unit,
   modifier: Modifier = Modifier,
 ) {
+  val haptics = LocalHapticFeedback.current
   var showConfirmDialog by remember { mutableStateOf(false) }
-  var showRestoreAllDialog by remember { mutableStateOf(false) }
+  var showRestoreDialog by remember { mutableStateOf(false) }
   var previewPhoto by remember { mutableStateOf<PhotoItem?>(null) }
   val statusBarTop = WindowInsets.statusBars.asPaddingValues().calculateTopPadding()
   val navBarBottom = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
+
+  val inSelectionMode = selectedIds.isNotEmpty()
+  val targetPhotos = remember(binPhotos, selectedIds) {
+    if (selectedIds.isEmpty()) binPhotos else binPhotos.filter { it.id in selectedIds }
+  }
+  val targetBytes = remember(targetPhotos, binTotalBytes, selectedIds) {
+    if (selectedIds.isEmpty()) binTotalBytes else targetPhotos.sumOf { it.sizeBytes.coerceAtLeast(0L) }
+  }
 
   Box(modifier = modifier.fillMaxSize()) {
     if (binPhotos.isEmpty()) {
@@ -89,7 +109,7 @@ fun RecycleBinScreen(
         modifier = Modifier
           .fillMaxSize()
           .navigationBarsPadding()
-          .padding(top = statusBarTop + topInset, bottom = SweepSize.floatingNavClearance)
+          .padding(top = statusBarTop + topInset, bottom = SweepSize.stickyNavBarHeight)
           .padding(SweepSpacing.xl),
         contentAlignment = Alignment.Center,
       ) {
@@ -133,20 +153,33 @@ fun RecycleBinScreen(
         }
       }
     } else {
+      val gridState = rememberLazyGridState()
+      val itemIds = remember(binPhotos) { binPhotos.map { it.id } }
+
       LazyVerticalGrid(
+        state = gridState,
         columns = GridCells.Fixed(2),
         contentPadding = PaddingValues(
           start = SweepSpacing.lg,
           top = statusBarTop + topInset + SweepSpacing.sm,
           end = SweepSpacing.lg,
-          bottom = navBarBottom + 184.dp,
+          bottom = navBarBottom + 156.dp,
         ),
         horizontalArrangement = Arrangement.spacedBy(SweepSpacing.md),
         verticalArrangement = Arrangement.spacedBy(SweepSpacing.md),
-        modifier = Modifier.fillMaxSize(),
+        modifier = Modifier
+          .fillMaxSize()
+          .photoGridDragSelect(
+            gridState = gridState,
+            itemIds = itemIds,
+            selectedIds = selectedIds,
+            startPadding = SweepSpacing.lg,
+            enabled = !isDeleting,
+            onSelectionChange = onSelectedIdsChange,
+          ),
       ) {
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R && !hasAllFilesAccess) {
-          item(span = { GridItemSpan(2) }) {
+          item(key = "all_files_banner", span = { GridItemSpan(2) }) {
             Row(
               modifier = Modifier
                 .fillMaxWidth()
@@ -179,18 +212,36 @@ fun RecycleBinScreen(
         }
 
         items(binPhotos, key = { it.id }) { photo ->
+          val isSelected = photo.id in selectedIds
+          val scale = rememberSelectionScale(isSelected)
           Column(
             modifier = Modifier
+              .graphicsLayer {
+                scaleX = scale
+                scaleY = scale
+              }
               .clip(RoundedCornerShape(SweepRadius.lg))
               .background(SweepColors.Surface)
-              .border(1.dp, SweepColors.Border, RoundedCornerShape(SweepRadius.lg)),
+              .border(
+                width = if (isSelected) 2.dp else 1.dp,
+                color = if (isSelected) SweepColors.Accent else SweepColors.Border,
+                shape = RoundedCornerShape(SweepRadius.lg),
+              ),
           ) {
             Box(
               modifier = Modifier
                 .fillMaxWidth()
                 .aspectRatio(1.1f)
                 .background(SweepColors.PhotoFrameBg)
-                .clickable(enabled = !isDeleting) { previewPhoto = photo },
+                .clickable(enabled = !isDeleting) {
+                  if (inSelectionMode) {
+                    haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                    val next = if (isSelected) selectedIds - photo.id else selectedIds + photo.id
+                    onSelectedIdsChange(next)
+                  } else {
+                    previewPhoto = photo
+                  }
+                },
             ) {
               AsyncImage(
                 model = photo.contentUriString,
@@ -198,6 +249,14 @@ fun RecycleBinScreen(
                 contentScale = ContentScale.Fit,
                 modifier = Modifier.fillMaxSize(),
               )
+              if (inSelectionMode) {
+                SelectionCheckBadge(
+                  isSelected = isSelected,
+                  modifier = Modifier
+                    .align(Alignment.TopStart)
+                    .padding(SweepSpacing.sm),
+                )
+              }
               Text(
                 text = FormatUtils.formatSizeMb(photo.sizeBytes),
                 style = SweepText.tabular(size = 11.sp, weight = FontWeight.SemiBold, color = SweepColors.Ink),
@@ -244,12 +303,12 @@ fun RecycleBinScreen(
         }
       }
 
-      // Split icon-only floating Restore (left) & Bin Delete (right) buttons above main floating nav bar
+      // Split icon-only Restore (left) & Bin Delete (right) buttons above sticky nav bar
       Box(
         modifier = Modifier
           .align(Alignment.BottomCenter)
           .navigationBarsPadding()
-          .padding(start = SweepSpacing.lg, end = SweepSpacing.lg, bottom = 96.dp)
+          .padding(start = SweepSpacing.lg, end = SweepSpacing.lg, bottom = 84.dp)
           .fillMaxWidth(),
         contentAlignment = Alignment.Center,
       ) {
@@ -303,12 +362,12 @@ fun RecycleBinScreen(
                 .size(SweepSize.primaryButton)
                 .clip(CircleShape)
                 .background(SweepColors.KeepSolidBg)
-                .clickable { showRestoreAllDialog = true },
+                .clickable { showRestoreDialog = true },
               contentAlignment = Alignment.Center,
             ) {
               PhIcon(
                 resId = PhosphorIcons.UndoRegular,
-                contentDescription = "Restore all",
+                contentDescription = if (inSelectionMode) "Restore selected" else "Restore all",
                 tint = SweepColors.Keep,
                 size = SweepSize.iconLg,
               )
@@ -324,7 +383,7 @@ fun RecycleBinScreen(
             ) {
               PhIcon(
                 resId = PhosphorIcons.TrashFill,
-                contentDescription = "Delete all",
+                contentDescription = if (inSelectionMode) "Delete selected" else "Delete all",
                 tint = SweepColors.Background,
                 size = SweepSize.iconLg,
               )
@@ -362,27 +421,37 @@ fun RecycleBinScreen(
     }
   }
 
-  if (showRestoreAllDialog) {
+  if (showRestoreDialog && targetPhotos.isNotEmpty()) {
+    val count = targetPhotos.size
     AlertDialog(
-      onDismissRequest = { showRestoreAllDialog = false },
+      onDismissRequest = { showRestoreDialog = false },
       shape = RoundedCornerShape(SweepRadius.xl),
       containerColor = SweepColors.SurfaceElevated,
       titleContentColor = SweepColors.Ink,
       textContentColor = SweepColors.InkMuted,
       title = {
-        Text(text = "Restore all photos?", fontSize = 20.sp, fontWeight = FontWeight.Bold)
+        Text(
+          text = if (inSelectionMode) "Restore selected?" else "Restore all photos?",
+          fontSize = 20.sp,
+          fontWeight = FontWeight.Bold,
+        )
       },
       text = {
         Text(
-          text = "Move ${binPhotos.size} ${if (binPhotos.size == 1) "photo" else "photos"} back to the Swipe deck.",
+          text = "Move $count ${if (count == 1) "photo" else "photos"} back to the Swipe deck.",
           fontSize = 14.sp,
         )
       },
       confirmButton = {
         Button(
           onClick = {
-            showRestoreAllDialog = false
-            onRestoreAll()
+            showRestoreDialog = false
+            if (inSelectionMode) {
+              onSelectedIdsChange(emptySet())
+              onRestoreBatch(targetPhotos)
+            } else {
+              onRestoreAll()
+            }
           },
           colors = ButtonDefaults.buttonColors(
             containerColor = SweepColors.Keep,
@@ -391,18 +460,23 @@ fun RecycleBinScreen(
           shape = RoundedCornerShape(SweepRadius.md),
           modifier = Modifier.height(SweepSize.compactButton),
         ) {
-          Text(text = "Restore All", fontWeight = FontWeight.Bold, fontSize = 14.sp)
+          Text(
+            text = if (inSelectionMode) "Restore" else "Restore All",
+            fontWeight = FontWeight.Bold,
+            fontSize = 14.sp,
+          )
         }
       },
       dismissButton = {
-        TextButton(onClick = { showRestoreAllDialog = false }) {
+        TextButton(onClick = { showRestoreDialog = false }) {
           Text(text = "Cancel", color = SweepColors.Ink, fontSize = 14.sp)
         }
       },
     )
   }
 
-  if (showConfirmDialog) {
+  if (showConfirmDialog && targetPhotos.isNotEmpty()) {
+    val count = targetPhotos.size
     AlertDialog(
       onDismissRequest = { showConfirmDialog = false },
       shape = RoundedCornerShape(SweepRadius.xl),
@@ -414,7 +488,7 @@ fun RecycleBinScreen(
       },
       text = {
         Text(
-          text = "Remove ${binPhotos.size} ${if (binPhotos.size == 1) "photo" else "photos"} (${FormatUtils.formatSizeMb(binTotalBytes)}) from storage permanently. This cannot be undone.",
+          text = "Remove $count ${if (count == 1) "photo" else "photos"} (${FormatUtils.formatSizeMb(targetBytes)}) from storage permanently. This cannot be undone.",
           fontSize = 14.sp,
         )
       },
@@ -422,7 +496,12 @@ fun RecycleBinScreen(
         Button(
           onClick = {
             showConfirmDialog = false
-            onConfirmEmptyBin()
+            if (inSelectionMode) {
+              onSelectedIdsChange(emptySet())
+              onDeleteBatchPermanently(targetPhotos)
+            } else {
+              onConfirmEmptyBin()
+            }
           },
           colors = ButtonDefaults.buttonColors(
             containerColor = SweepColors.Delete,
@@ -431,7 +510,11 @@ fun RecycleBinScreen(
           shape = RoundedCornerShape(SweepRadius.md),
           modifier = Modifier.height(SweepSize.compactButton),
         ) {
-          Text(text = "Delete All", fontWeight = FontWeight.Bold, fontSize = 14.sp)
+          Text(
+            text = if (inSelectionMode) "Delete" else "Delete All",
+            fontWeight = FontWeight.Bold,
+            fontSize = 14.sp,
+          )
         }
       },
       dismissButton = {
