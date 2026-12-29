@@ -12,6 +12,7 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -41,7 +42,6 @@ import androidx.compose.ui.input.pointer.util.VelocityTracker
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalHapticFeedback
-import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -50,6 +50,9 @@ import coil.compose.AsyncImage
 import com.jeysi.sweep.data.model.FormatUtils
 import com.jeysi.sweep.data.model.PhotoItem
 import com.jeysi.sweep.ui.theme.SweepColors
+import com.jeysi.sweep.ui.theme.SweepRadius
+import com.jeysi.sweep.ui.theme.SweepSpacing
+import com.jeysi.sweep.ui.theme.SweepText
 import kotlin.math.abs
 import kotlin.math.min
 import kotlinx.coroutines.launch
@@ -92,7 +95,6 @@ fun SwipeCardDeck(
   var crossedThreshold by remember(topPhoto?.id) { mutableStateOf(false) }
   var isCommitting by remember(topPhoto?.id) { mutableStateOf(false) }
 
-  // Animate card smoothly when bottom Delete / Keep buttons are tapped
   LaunchedEffect(programmaticAction?.first) {
     val action = programmaticAction ?: return@LaunchedEffect
     val currentTop = topPhoto ?: return@LaunchedEffect
@@ -254,7 +256,7 @@ private fun PhotoDeckCard(
   swipeThresholdPx: Float,
   modifier: Modifier = Modifier,
 ) {
-  val cardShape = RoundedCornerShape(24.dp)
+  val cardShape = RoundedCornerShape(SweepRadius.xl)
   val deleteAlpha = if (swipeOffsetX < -10f) {
     (abs(swipeOffsetX) / swipeThresholdPx).coerceIn(0f, 1f)
   } else {
@@ -279,16 +281,16 @@ private fun PhotoDeckCard(
       modifier = Modifier.fillMaxSize(),
     )
 
-    // Subtle top scrim so resolution & MB pills stay readable on bright photos
+    // Subtle top gradient for crisp metadata pill legibility
     Box(
       modifier = Modifier
         .fillMaxWidth()
-        .height(76.dp)
+        .height(72.dp)
         .align(Alignment.TopCenter)
         .background(
           Brush.verticalGradient(
             colors = listOf(
-              SweepColors.Background.copy(alpha = 0.52f),
+              SweepColors.Background.copy(alpha = 0.56f),
               Color.Transparent,
             ),
           ),
@@ -325,11 +327,11 @@ private fun PhotoDeckCard(
       )
     }
 
-    // Top metadata pills: Resolution (top-left) and Size in MB (top-right)
+    // Resolution (top-left) and Size in MB (top-right)
     Row(
       modifier = Modifier
         .fillMaxWidth()
-        .padding(14.dp)
+        .padding(SweepSpacing.lg)
         .align(Alignment.TopCenter),
       horizontalArrangement = Arrangement.SpaceBetween,
       verticalAlignment = Alignment.CenterVertically,
@@ -338,14 +340,13 @@ private fun PhotoDeckCard(
       MetadataPill(text = FormatUtils.formatSizeMb(photo.sizeBytes))
     }
 
-    // Swipe stamps
     if (deleteAlpha > 0.05f) {
       SwipeStampBadge(
         label = "DELETE",
         color = SweepColors.Delete,
         modifier = Modifier
           .align(Alignment.TopStart)
-          .padding(start = 16.dp, top = 58.dp)
+          .padding(start = SweepSpacing.lg, top = 56.dp)
           .alpha(deleteAlpha),
       )
     }
@@ -356,12 +357,12 @@ private fun PhotoDeckCard(
         color = SweepColors.Keep,
         modifier = Modifier
           .align(Alignment.TopEnd)
-          .padding(end = 16.dp, top = 58.dp)
+          .padding(end = SweepSpacing.lg, top = 56.dp)
           .alpha(keepAlpha),
       )
     }
 
-    // Bottom info scrim
+    // Bottom scrim
     Box(
       modifier = Modifier
         .fillMaxWidth()
@@ -375,14 +376,19 @@ private fun PhotoDeckCard(
             ),
           ),
         )
-        .padding(start = 18.dp, end = 18.dp, top = 44.dp, bottom = 16.dp),
+        .padding(
+          start = SweepSpacing.lg,
+          end = SweepSpacing.lg,
+          top = 40.dp,
+          bottom = SweepSpacing.lg,
+        ),
     ) {
       Row(
         modifier = Modifier.fillMaxWidth(),
         horizontalArrangement = Arrangement.SpaceBetween,
         verticalAlignment = Alignment.Bottom,
       ) {
-        Column(modifier = Modifier.weight(1f).padding(end = 10.dp)) {
+        Column(modifier = Modifier.weight(1f).padding(end = SweepSpacing.md)) {
           Text(
             text = photo.displayName,
             color = SweepColors.Ink,
@@ -391,18 +397,17 @@ private fun PhotoDeckCard(
             maxLines = 1,
             overflow = TextOverflow.Ellipsis,
           )
+          Spacer(modifier = Modifier.height(SweepSpacing.xs))
           Text(
             text = FormatUtils.formatShortDate(photo.dateModifiedSec),
-            color = SweepColors.InkMuted,
-            fontSize = 12.sp,
-            style = TextStyle(fontFeatureSettings = "tnum"),
+            style = SweepText.tabular(size = 12.sp, weight = FontWeight.Normal, color = SweepColors.InkMuted),
             maxLines = 1,
             overflow = TextOverflow.Ellipsis,
           )
         }
         MetadataPill(
           text = photo.bucketName,
-          modifier = Modifier.widthIn(max = 124.dp),
+          modifier = Modifier.widthIn(max = 128.dp),
         )
       }
     }
@@ -416,17 +421,14 @@ private fun MetadataPill(
 ) {
   Text(
     text = text,
-    color = SweepColors.Ink,
-    fontSize = 11.sp,
-    fontWeight = FontWeight.SemiBold,
-    style = TextStyle(fontFeatureSettings = "tnum"),
+    style = SweepText.tabular(size = 12.sp, weight = FontWeight.SemiBold, color = SweepColors.Ink),
     maxLines = 1,
     overflow = TextOverflow.Ellipsis,
     modifier = modifier
-      .clip(RoundedCornerShape(999.dp))
+      .clip(RoundedCornerShape(SweepRadius.pill))
       .background(SweepColors.PillDark)
-      .border(1.dp, SweepColors.BorderStrong, RoundedCornerShape(999.dp))
-      .padding(horizontal = 10.dp, vertical = 5.dp),
+      .border(1.dp, SweepColors.BorderStrong, RoundedCornerShape(SweepRadius.pill))
+      .padding(horizontal = SweepSpacing.md, vertical = SweepSpacing.xs),
   )
 }
 
@@ -439,13 +441,13 @@ private fun SwipeStampBadge(
   Text(
     text = label,
     color = color,
-    fontSize = 13.sp,
+    fontSize = 12.sp,
     fontWeight = FontWeight.Bold,
     letterSpacing = 1.2.sp,
     modifier = modifier
-      .clip(RoundedCornerShape(999.dp))
+      .clip(RoundedCornerShape(SweepRadius.pill))
       .background(SweepColors.PillDark)
-      .border(1.5.dp, color.copy(alpha = 0.85f), RoundedCornerShape(999.dp))
-      .padding(horizontal = 14.dp, vertical = 6.dp),
+      .border(1.5.dp, color.copy(alpha = 0.85f), RoundedCornerShape(SweepRadius.pill))
+      .padding(horizontal = SweepSpacing.lg, vertical = SweepSpacing.sm),
   )
 }

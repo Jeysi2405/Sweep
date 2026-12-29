@@ -14,6 +14,7 @@ import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -22,11 +23,6 @@ import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.outlined.DeleteOutline
-import androidx.compose.material.icons.outlined.PhotoLibrary
-import androidx.compose.material.icons.outlined.Replay
-import androidx.compose.material3.Icon
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -38,9 +34,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.layout.ContentScale
-import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -48,8 +42,14 @@ import coil.compose.AsyncImage
 import com.jeysi.sweep.data.model.FormatUtils
 import com.jeysi.sweep.data.model.KeptAlbum
 import com.jeysi.sweep.data.model.PhotoItem
+import com.jeysi.sweep.ui.components.PhIcon
+import com.jeysi.sweep.ui.components.PhosphorIcons
 import com.jeysi.sweep.ui.components.PhotoPreviewDialog
 import com.jeysi.sweep.ui.theme.SweepColors
+import com.jeysi.sweep.ui.theme.SweepRadius
+import com.jeysi.sweep.ui.theme.SweepSize
+import com.jeysi.sweep.ui.theme.SweepSpacing
+import com.jeysi.sweep.ui.theme.SweepText
 
 @Composable
 fun KeptAlbumsScreen(
@@ -66,18 +66,25 @@ fun KeptAlbumsScreen(
   if (openedAlbum != null) {
     LazyVerticalGrid(
       columns = GridCells.Fixed(3),
-      contentPadding = PaddingValues(horizontal = 12.dp, vertical = 10.dp),
-      horizontalArrangement = Arrangement.spacedBy(6.dp),
-      verticalArrangement = Arrangement.spacedBy(6.dp),
-      modifier = modifier.fillMaxSize(),
+      contentPadding = PaddingValues(
+        start = SweepSpacing.md,
+        top = SweepSpacing.sm,
+        end = SweepSpacing.md,
+        bottom = 112.dp,
+      ),
+      horizontalArrangement = Arrangement.spacedBy(SweepSpacing.sm),
+      verticalArrangement = Arrangement.spacedBy(SweepSpacing.sm),
+      modifier = modifier
+        .fillMaxSize()
+        .navigationBarsPadding(),
     ) {
       items(openedAlbum.photos, key = { it.id }) { photo ->
         Box(
           modifier = Modifier
             .aspectRatio(1f)
-            .clip(RoundedCornerShape(12.dp))
+            .clip(RoundedCornerShape(SweepRadius.md))
             .background(SweepColors.SurfaceElevated)
-            .border(1.dp, SweepColors.Border, RoundedCornerShape(12.dp))
+            .border(1.dp, SweepColors.Border, RoundedCornerShape(SweepRadius.md))
             .clickable { previewPhoto = photo },
         ) {
           AsyncImage(
@@ -88,16 +95,13 @@ fun KeptAlbumsScreen(
           )
           Text(
             text = FormatUtils.formatSizeMb(photo.sizeBytes),
-            color = SweepColors.Ink,
-            fontSize = 9.sp,
-            fontWeight = FontWeight.SemiBold,
-            style = TextStyle(fontFeatureSettings = "tnum"),
+            style = SweepText.tabular(size = 11.sp, weight = FontWeight.SemiBold, color = SweepColors.Ink),
             modifier = Modifier
               .align(Alignment.BottomEnd)
-              .padding(4.dp)
-              .clip(RoundedCornerShape(6.dp))
+              .padding(SweepSpacing.xs)
+              .clip(RoundedCornerShape(SweepRadius.sm))
               .background(SweepColors.PillDark)
-              .padding(horizontal = 5.dp, vertical = 2.dp),
+              .padding(horizontal = SweepSpacing.xs, vertical = 2.dp),
           )
         }
       }
@@ -106,7 +110,9 @@ fun KeptAlbumsScreen(
     Box(
       modifier = modifier
         .fillMaxSize()
-        .padding(24.dp),
+        .navigationBarsPadding()
+        .padding(bottom = SweepSize.floatingNavClearance)
+        .padding(SweepSpacing.xl),
       contentAlignment = Alignment.Center,
     ) {
       Column(horizontalAlignment = Alignment.CenterHorizontally) {
@@ -118,37 +124,31 @@ fun KeptAlbumsScreen(
             .border(1.dp, SweepColors.Border, CircleShape),
           contentAlignment = Alignment.Center,
         ) {
-          Icon(
-            imageVector = Icons.Outlined.PhotoLibrary,
+          PhIcon(
+            resId = PhosphorIcons.ImagesRegular,
             contentDescription = null,
             tint = SweepColors.InkMuted,
-            modifier = Modifier.size(26.dp),
+            size = SweepSize.iconLg,
           )
         }
-        Spacer(modifier = Modifier.height(14.dp))
+        Spacer(modifier = Modifier.height(SweepSpacing.lg))
         Text(
-          text = "No kept albums yet",
+          text = "No kept albums",
           color = SweepColors.Ink,
-          fontSize = 17.sp,
-          fontWeight = FontWeight.Bold,
+          fontSize = 16.sp,
+          fontWeight = FontWeight.SemiBold,
         )
-        Spacer(modifier = Modifier.height(6.dp))
-        Text(
-          text = "Swipe right on photos to organize them here by folder.",
-          color = SweepColors.InkMuted,
-          fontSize = 13.sp,
-          textAlign = TextAlign.Center,
-        )
-        Spacer(modifier = Modifier.height(18.dp))
+        Spacer(modifier = Modifier.height(SweepSpacing.lg))
         OutlinedButton(
           onClick = onGoToSwipe,
           border = BorderStroke(1.dp, SweepColors.BorderStrong),
-          shape = RoundedCornerShape(999.dp),
+          shape = RoundedCornerShape(SweepRadius.pill),
+          modifier = Modifier.height(SweepSize.touchMin),
         ) {
           Text(
-            text = "Start Swiping",
+            text = "Go to Swipe",
             color = SweepColors.Ink,
-            fontSize = 13.sp,
+            fontSize = 14.sp,
             fontWeight = FontWeight.SemiBold,
           )
         }
@@ -157,19 +157,26 @@ fun KeptAlbumsScreen(
   } else {
     LazyVerticalGrid(
       columns = GridCells.Fixed(2),
-      contentPadding = PaddingValues(16.dp),
-      horizontalArrangement = Arrangement.spacedBy(12.dp),
-      verticalArrangement = Arrangement.spacedBy(12.dp),
-      modifier = modifier.fillMaxSize(),
+      contentPadding = PaddingValues(
+        start = SweepSpacing.lg,
+        top = SweepSpacing.sm,
+        end = SweepSpacing.lg,
+        bottom = 112.dp,
+      ),
+      horizontalArrangement = Arrangement.spacedBy(SweepSpacing.md),
+      verticalArrangement = Arrangement.spacedBy(SweepSpacing.md),
+      modifier = modifier
+        .fillMaxSize()
+        .navigationBarsPadding(),
     ) {
       items(albums, key = { it.bucketId ?: Long.MIN_VALUE }) { album ->
         val isAllKept = album.bucketId == null
         val borderColor = if (isAllKept) SweepColors.KeepBorder.copy(alpha = 0.55f) else SweepColors.Border
         Column(
           modifier = Modifier
-            .clip(RoundedCornerShape(18.dp))
+            .clip(RoundedCornerShape(SweepRadius.lg))
             .background(SweepColors.Surface)
-            .border(1.dp, borderColor, RoundedCornerShape(18.dp))
+            .border(1.dp, borderColor, RoundedCornerShape(SweepRadius.lg))
             .clickable { onOpenAlbum(album.bucketId) },
         ) {
           Box(
@@ -188,20 +195,17 @@ fun KeptAlbumsScreen(
             }
             Text(
               text = "${album.photos.size}",
-              color = SweepColors.Keep,
-              fontSize = 11.sp,
-              fontWeight = FontWeight.Bold,
-              style = TextStyle(fontFeatureSettings = "tnum"),
+              style = SweepText.tabular(size = 11.sp, weight = FontWeight.Bold, color = SweepColors.Keep),
               modifier = Modifier
                 .align(Alignment.TopEnd)
-                .padding(8.dp)
-                .clip(RoundedCornerShape(999.dp))
+                .padding(SweepSpacing.sm)
+                .clip(RoundedCornerShape(SweepRadius.pill))
                 .background(SweepColors.PillDark)
-                .border(1.dp, SweepColors.KeepBorder, RoundedCornerShape(999.dp))
-                .padding(horizontal = 8.dp, vertical = 3.dp),
+                .border(1.dp, SweepColors.KeepBorder, RoundedCornerShape(SweepRadius.pill))
+                .padding(horizontal = SweepSpacing.sm, vertical = SweepSpacing.xs),
             )
           }
-          Column(modifier = Modifier.padding(12.dp)) {
+          Column(modifier = Modifier.padding(SweepSpacing.md)) {
             Text(
               text = album.name,
               color = SweepColors.Ink,
@@ -210,12 +214,10 @@ fun KeptAlbumsScreen(
               maxLines = 1,
               overflow = TextOverflow.Ellipsis,
             )
-            Spacer(modifier = Modifier.height(2.dp))
+            Spacer(modifier = Modifier.height(SweepSpacing.xs))
             Text(
-              text = "${album.photos.size} ${if (album.photos.size == 1) "photo" else "photos"}  ·  ${FormatUtils.formatSizeMb(album.totalBytes)}",
-              color = SweepColors.InkMuted,
-              fontSize = 11.sp,
-              style = TextStyle(fontFeatureSettings = "tnum"),
+              text = "${album.photos.size} · ${FormatUtils.formatSizeMb(album.totalBytes)}",
+              style = SweepText.tabular(size = 12.sp, weight = FontWeight.Normal, color = SweepColors.InkMuted),
               maxLines = 1,
               overflow = TextOverflow.Ellipsis,
             )
@@ -233,10 +235,10 @@ fun KeptAlbumsScreen(
       Row(
         modifier = Modifier
           .weight(1f)
-          .height(48.dp)
-          .clip(RoundedCornerShape(14.dp))
+          .height(SweepSize.touchMin)
+          .clip(RoundedCornerShape(SweepRadius.md))
           .background(SweepColors.SurfaceElevated)
-          .border(1.dp, SweepColors.BorderStrong, RoundedCornerShape(14.dp))
+          .border(1.dp, SweepColors.BorderStrong, RoundedCornerShape(SweepRadius.md))
           .clickable {
             onRemoveFromKept(photo)
             previewPhoto = null
@@ -244,23 +246,23 @@ fun KeptAlbumsScreen(
         horizontalArrangement = Arrangement.Center,
         verticalAlignment = Alignment.CenterVertically,
       ) {
-        Icon(
-          imageVector = Icons.Outlined.Replay,
+        PhIcon(
+          resId = PhosphorIcons.UndoRegular,
           contentDescription = null,
           tint = SweepColors.Ink,
-          modifier = Modifier.size(16.dp),
+          size = SweepSize.iconSm,
         )
-        Spacer(modifier = Modifier.width(6.dp))
-        Text(text = "Unkeep", color = SweepColors.Ink, fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
+        Spacer(modifier = Modifier.width(SweepSpacing.sm))
+        Text(text = "Unkeep", color = SweepColors.Ink, fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
       }
 
       Row(
         modifier = Modifier
           .weight(1f)
-          .height(48.dp)
-          .clip(RoundedCornerShape(14.dp))
+          .height(SweepSize.touchMin)
+          .clip(RoundedCornerShape(SweepRadius.md))
           .background(SweepColors.DeleteWash)
-          .border(1.dp, SweepColors.DeleteBorder, RoundedCornerShape(14.dp))
+          .border(1.dp, SweepColors.DeleteBorder, RoundedCornerShape(SweepRadius.md))
           .clickable {
             onMoveKeptToBin(photo)
             previewPhoto = null
@@ -268,14 +270,14 @@ fun KeptAlbumsScreen(
         horizontalArrangement = Arrangement.Center,
         verticalAlignment = Alignment.CenterVertically,
       ) {
-        Icon(
-          imageVector = Icons.Outlined.DeleteOutline,
+        PhIcon(
+          resId = PhosphorIcons.TrashRegular,
           contentDescription = null,
           tint = SweepColors.Delete,
-          modifier = Modifier.size(16.dp),
+          size = SweepSize.iconSm,
         )
-        Spacer(modifier = Modifier.width(6.dp))
-        Text(text = "Move to Bin", color = SweepColors.Delete, fontSize = 13.sp, fontWeight = FontWeight.Bold)
+        Spacer(modifier = Modifier.width(SweepSpacing.sm))
+        Text(text = "Move to Bin", color = SweepColors.Delete, fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
       }
     }
   }

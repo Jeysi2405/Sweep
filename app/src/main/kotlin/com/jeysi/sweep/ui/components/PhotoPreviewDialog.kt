@@ -19,9 +19,6 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.outlined.Close
-import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
@@ -31,7 +28,6 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
-import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -42,6 +38,10 @@ import coil.compose.AsyncImage
 import com.jeysi.sweep.data.model.FormatUtils
 import com.jeysi.sweep.data.model.PhotoItem
 import com.jeysi.sweep.ui.theme.SweepColors
+import com.jeysi.sweep.ui.theme.SweepRadius
+import com.jeysi.sweep.ui.theme.SweepSize
+import com.jeysi.sweep.ui.theme.SweepSpacing
+import com.jeysi.sweep.ui.theme.SweepText
 
 @Composable
 fun PhotoPreviewDialog(
@@ -72,7 +72,7 @@ fun PhotoPreviewDialog(
         contentScale = ContentScale.Fit,
         modifier = Modifier
           .fillMaxSize()
-          .padding(vertical = 84.dp),
+          .padding(vertical = 80.dp),
       )
 
       // Top metadata + close bar
@@ -86,37 +86,37 @@ fun PhotoPreviewDialog(
             ),
           )
           .statusBarsPadding()
-          .padding(horizontal = 16.dp, vertical = 12.dp),
+          .padding(horizontal = SweepSpacing.lg, vertical = SweepSpacing.md),
         horizontalArrangement = Arrangement.SpaceBetween,
         verticalAlignment = Alignment.CenterVertically,
       ) {
         PreviewPill(text = FormatUtils.formatResolution(photo.width, photo.height))
 
         Row(
-          horizontalArrangement = Arrangement.spacedBy(8.dp),
+          horizontalArrangement = Arrangement.spacedBy(SweepSpacing.sm),
           verticalAlignment = Alignment.CenterVertically,
         ) {
           PreviewPill(text = FormatUtils.formatSizeMb(photo.sizeBytes))
           Box(
             modifier = Modifier
-              .size(40.dp)
+              .size(SweepSize.compactButton)
               .clip(CircleShape)
               .background(SweepColors.SurfaceElevated)
               .border(1.dp, SweepColors.BorderStrong, CircleShape)
               .clickable(onClick = onDismiss),
             contentAlignment = Alignment.Center,
           ) {
-            Icon(
-              imageVector = Icons.Outlined.Close,
-              contentDescription = "Close preview",
+            PhIcon(
+              resId = PhosphorIcons.XRegular,
+              contentDescription = "Close",
               tint = SweepColors.Ink,
-              modifier = Modifier.size(20.dp),
+              size = SweepSize.iconMd,
             )
           }
         }
       }
 
-      // Bottom details + action bar
+      // Bottom details + actions
       Column(
         modifier = Modifier
           .fillMaxWidth()
@@ -132,7 +132,12 @@ fun PhotoPreviewDialog(
             onClick = {},
           )
           .navigationBarsPadding()
-          .padding(start = 16.dp, end = 16.dp, top = 28.dp, bottom = 16.dp),
+          .padding(
+            start = SweepSpacing.lg,
+            end = SweepSpacing.lg,
+            top = SweepSpacing.xl,
+            bottom = SweepSpacing.lg,
+          ),
       ) {
         Text(
           text = photo.displayName,
@@ -142,17 +147,15 @@ fun PhotoPreviewDialog(
           maxLines = 1,
           overflow = TextOverflow.Ellipsis,
         )
-        Spacer(modifier = Modifier.height(2.dp))
+        Spacer(modifier = Modifier.height(SweepSpacing.xs))
         Text(
-          text = "${photo.bucketName}  ·  ${FormatUtils.formatShortDate(photo.dateModifiedSec)}",
-          color = SweepColors.InkMuted,
-          fontSize = 12.sp,
-          style = TextStyle(fontFeatureSettings = "tnum"),
+          text = "${photo.bucketName} · ${FormatUtils.formatShortDate(photo.dateModifiedSec)}",
+          style = SweepText.tabular(size = 12.sp, weight = FontWeight.Normal, color = SweepColors.InkMuted),
         )
-        Spacer(modifier = Modifier.height(14.dp))
+        Spacer(modifier = Modifier.height(SweepSpacing.lg))
         Row(
           modifier = Modifier.fillMaxWidth(),
-          horizontalArrangement = Arrangement.spacedBy(10.dp),
+          horizontalArrangement = Arrangement.spacedBy(SweepSpacing.md),
           content = actions,
         )
       }
@@ -164,16 +167,13 @@ fun PhotoPreviewDialog(
 private fun PreviewPill(text: String) {
   Text(
     text = text,
-    color = SweepColors.Ink,
-    fontSize = 12.sp,
-    fontWeight = FontWeight.SemiBold,
-    style = TextStyle(fontFeatureSettings = "tnum"),
+    style = SweepText.tabular(size = 12.sp, weight = FontWeight.SemiBold, color = SweepColors.Ink),
     maxLines = 1,
     overflow = TextOverflow.Ellipsis,
     modifier = Modifier
-      .clip(RoundedCornerShape(999.dp))
+      .clip(RoundedCornerShape(SweepRadius.pill))
       .background(SweepColors.PillDark)
-      .border(1.dp, SweepColors.BorderStrong, RoundedCornerShape(999.dp))
-      .padding(horizontal = 12.dp, vertical = 6.dp),
+      .border(1.dp, SweepColors.BorderStrong, RoundedCornerShape(SweepRadius.pill))
+      .padding(horizontal = SweepSpacing.md, vertical = SweepSpacing.xs),
   )
 }

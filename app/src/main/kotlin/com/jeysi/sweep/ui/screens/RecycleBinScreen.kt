@@ -15,6 +15,7 @@ import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -23,14 +24,9 @@ import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.outlined.DeleteOutline
-import androidx.compose.material.icons.outlined.Replay
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
-import androidx.compose.material3.HorizontalDivider
-import androidx.compose.material3.Icon
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
@@ -44,17 +40,21 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.layout.ContentScale
-import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import coil.compose.AsyncImage
 import com.jeysi.sweep.data.model.FormatUtils
 import com.jeysi.sweep.data.model.PhotoItem
+import com.jeysi.sweep.ui.components.PhIcon
+import com.jeysi.sweep.ui.components.PhosphorIcons
 import com.jeysi.sweep.ui.components.PhotoPreviewDialog
 import com.jeysi.sweep.ui.theme.SweepColors
+import com.jeysi.sweep.ui.theme.SweepRadius
+import com.jeysi.sweep.ui.theme.SweepSize
+import com.jeysi.sweep.ui.theme.SweepSpacing
+import com.jeysi.sweep.ui.theme.SweepText
 
 @Composable
 fun RecycleBinScreen(
@@ -74,13 +74,18 @@ fun RecycleBinScreen(
   var showConfirmDialog by remember { mutableStateOf(false) }
   var previewPhoto by remember { mutableStateOf<PhotoItem?>(null) }
 
-  Column(modifier = modifier.fillMaxSize()) {
+  Column(
+    modifier = modifier
+      .fillMaxSize()
+      .navigationBarsPadding()
+      .padding(bottom = SweepSize.floatingNavClearance),
+  ) {
     if (binPhotos.isEmpty()) {
       Box(
         modifier = Modifier
           .fillMaxWidth()
           .weight(1f)
-          .padding(24.dp),
+          .padding(SweepSpacing.xl),
         contentAlignment = Alignment.Center,
       ) {
         Column(horizontalAlignment = Alignment.CenterHorizontally) {
@@ -92,108 +97,113 @@ fun RecycleBinScreen(
               .border(1.dp, SweepColors.Border, CircleShape),
             contentAlignment = Alignment.Center,
           ) {
-            Icon(
-              imageVector = Icons.Outlined.DeleteOutline,
+            PhIcon(
+              resId = PhosphorIcons.TrashRegular,
               contentDescription = null,
               tint = SweepColors.InkMuted,
-              modifier = Modifier.size(26.dp),
+              size = SweepSize.iconLg,
             )
           }
-          Spacer(modifier = Modifier.height(14.dp))
+          Spacer(modifier = Modifier.height(SweepSpacing.lg))
           Text(
             text = "Recycle Bin is empty",
             color = SweepColors.Ink,
-            fontSize = 17.sp,
-            fontWeight = FontWeight.Bold,
+            fontSize = 16.sp,
+            fontWeight = FontWeight.SemiBold,
           )
-          Spacer(modifier = Modifier.height(6.dp))
-          Text(
-            text = "Swipe left on photos to stage them here for permanent deletion.",
-            color = SweepColors.InkMuted,
-            fontSize = 13.sp,
-            textAlign = TextAlign.Center,
-          )
-          Spacer(modifier = Modifier.height(18.dp))
+          Spacer(modifier = Modifier.height(SweepSpacing.lg))
           OutlinedButton(
             onClick = onGoToSwipe,
             border = BorderStroke(1.dp, SweepColors.BorderStrong),
-            shape = RoundedCornerShape(999.dp),
+            shape = RoundedCornerShape(SweepRadius.pill),
+            modifier = Modifier.height(SweepSize.touchMin),
           ) {
             Text(
-              text = "Back to Swipe",
+              text = "Go to Swipe",
               color = SweepColors.Ink,
-              fontSize = 13.sp,
+              fontSize = 14.sp,
               fontWeight = FontWeight.SemiBold,
             )
           }
         }
       }
     } else {
-      // Optional direct-delete hint if user only granted basic read permission on Android 11+
       if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R && !hasAllFilesAccess) {
         Row(
           modifier = Modifier
             .fillMaxWidth()
-            .padding(start = 16.dp, end = 16.dp, top = 6.dp, bottom = 4.dp)
-            .clip(RoundedCornerShape(14.dp))
+            .padding(horizontal = SweepSpacing.lg, vertical = SweepSpacing.xs)
+            .clip(RoundedCornerShape(SweepRadius.lg))
             .background(SweepColors.SurfaceElevated)
-            .border(1.dp, SweepColors.BorderStrong, RoundedCornerShape(14.dp))
-            .padding(horizontal = 12.dp, vertical = 10.dp),
+            .border(1.dp, SweepColors.BorderStrong, RoundedCornerShape(SweepRadius.lg))
+            .padding(horizontal = SweepSpacing.md, vertical = SweepSpacing.sm),
           horizontalArrangement = Arrangement.SpaceBetween,
           verticalAlignment = Alignment.CenterVertically,
         ) {
           Text(
-            text = "Enable All Files Access to delete directly with no popups.",
+            text = "All Files Access off",
             color = SweepColors.InkMuted,
             fontSize = 12.sp,
-            modifier = Modifier.weight(1f).padding(end = 10.dp),
+            fontWeight = FontWeight.Medium,
           )
           Text(
             text = "Enable",
             color = SweepColors.Accent,
             fontSize = 12.sp,
-            fontWeight = FontWeight.Bold,
+            fontWeight = FontWeight.SemiBold,
             modifier = Modifier
-              .clip(RoundedCornerShape(999.dp))
+              .clip(RoundedCornerShape(SweepRadius.pill))
               .background(SweepColors.AccentWash)
               .clickable(onClick = onEnableAllFilesAccess)
-              .padding(horizontal = 10.dp, vertical = 6.dp),
+              .padding(horizontal = SweepSpacing.md, vertical = SweepSpacing.xs),
           )
         }
       }
 
-      // Quick bar with tap-to-inspect cue + Restore All when multiple staged
       if (binPhotos.size > 1 && !isDeleting) {
         Row(
           modifier = Modifier
             .fillMaxWidth()
-            .padding(start = 16.dp, end = 16.dp, top = 6.dp, bottom = 2.dp),
-          horizontalArrangement = Arrangement.SpaceBetween,
+            .padding(horizontal = SweepSpacing.lg, vertical = SweepSpacing.xs),
+          horizontalArrangement = Arrangement.End,
           verticalAlignment = Alignment.CenterVertically,
         ) {
-          Text(
-            text = "Tap any photo to inspect",
-            color = SweepColors.InkMuted,
-            fontSize = 12.sp,
-          )
-          Text(
-            text = "Restore All",
-            color = SweepColors.Keep,
-            fontSize = 12.sp,
-            fontWeight = FontWeight.SemiBold,
+          Row(
             modifier = Modifier
-              .clip(RoundedCornerShape(999.dp))
+              .clip(RoundedCornerShape(SweepRadius.pill))
+              .background(SweepColors.KeepWash)
+              .border(1.dp, SweepColors.KeepBorder, RoundedCornerShape(SweepRadius.pill))
               .clickable(onClick = onRestoreAll)
-              .padding(horizontal = 8.dp, vertical = 4.dp),
-          )
+              .padding(horizontal = SweepSpacing.md, vertical = SweepSpacing.xs),
+            verticalAlignment = Alignment.CenterVertically,
+          ) {
+            PhIcon(
+              resId = PhosphorIcons.UndoRegular,
+              contentDescription = null,
+              tint = SweepColors.Keep,
+              size = SweepSize.iconSm,
+            )
+            Spacer(modifier = Modifier.width(SweepSpacing.xs))
+            Text(
+              text = "Restore All",
+              color = SweepColors.Keep,
+              fontSize = 12.sp,
+              fontWeight = FontWeight.SemiBold,
+            )
+          }
         }
       }
 
       LazyVerticalGrid(
         columns = GridCells.Fixed(2),
-        contentPadding = PaddingValues(16.dp),
-        horizontalArrangement = Arrangement.spacedBy(12.dp),
-        verticalArrangement = Arrangement.spacedBy(12.dp),
+        contentPadding = PaddingValues(
+          start = SweepSpacing.lg,
+          top = SweepSpacing.sm,
+          end = SweepSpacing.lg,
+          bottom = SweepSpacing.md,
+        ),
+        horizontalArrangement = Arrangement.spacedBy(SweepSpacing.md),
+        verticalArrangement = Arrangement.spacedBy(SweepSpacing.md),
         modifier = Modifier
           .fillMaxWidth()
           .weight(1f),
@@ -201,14 +211,14 @@ fun RecycleBinScreen(
         items(binPhotos, key = { it.id }) { photo ->
           Column(
             modifier = Modifier
-              .clip(RoundedCornerShape(18.dp))
+              .clip(RoundedCornerShape(SweepRadius.lg))
               .background(SweepColors.Surface)
-              .border(1.dp, SweepColors.Border, RoundedCornerShape(18.dp)),
+              .border(1.dp, SweepColors.Border, RoundedCornerShape(SweepRadius.lg)),
           ) {
             Box(
               modifier = Modifier
                 .fillMaxWidth()
-                .aspectRatio(1.15f)
+                .aspectRatio(1.1f)
                 .background(SweepColors.SurfaceElevated)
                 .clickable(enabled = !isDeleting) { previewPhoto = photo },
             ) {
@@ -220,22 +230,19 @@ fun RecycleBinScreen(
               )
               Text(
                 text = FormatUtils.formatSizeMb(photo.sizeBytes),
-                color = SweepColors.Ink,
-                fontSize = 10.sp,
-                fontWeight = FontWeight.SemiBold,
-                style = TextStyle(fontFeatureSettings = "tnum"),
+                style = SweepText.tabular(size = 11.sp, weight = FontWeight.SemiBold, color = SweepColors.Ink),
                 modifier = Modifier
                   .align(Alignment.BottomEnd)
-                  .padding(8.dp)
-                  .clip(RoundedCornerShape(8.dp))
+                  .padding(SweepSpacing.sm)
+                  .clip(RoundedCornerShape(SweepRadius.sm))
                   .background(SweepColors.PillDark)
-                  .padding(horizontal = 7.dp, vertical = 3.dp),
+                  .padding(horizontal = SweepSpacing.sm, vertical = SweepSpacing.xs),
               )
             }
 
             Column(
-              modifier = Modifier.padding(10.dp),
-              verticalArrangement = Arrangement.spacedBy(8.dp),
+              modifier = Modifier.padding(SweepSpacing.md),
+              verticalArrangement = Arrangement.spacedBy(SweepSpacing.sm),
             ) {
               Text(
                 text = photo.displayName,
@@ -248,26 +255,26 @@ fun RecycleBinScreen(
               Row(
                 modifier = Modifier
                   .fillMaxWidth()
-                  .height(38.dp)
-                  .clip(RoundedCornerShape(10.dp))
+                  .height(SweepSize.compactButton)
+                  .clip(RoundedCornerShape(SweepRadius.md))
                   .background(SweepColors.KeepWash)
-                  .border(1.dp, SweepColors.KeepBorder, RoundedCornerShape(10.dp))
+                  .border(1.dp, SweepColors.KeepBorder, RoundedCornerShape(SweepRadius.md))
                   .clickable(enabled = !isDeleting) { onRestorePhoto(photo) },
                 horizontalArrangement = Arrangement.Center,
                 verticalAlignment = Alignment.CenterVertically,
               ) {
-                Icon(
-                  imageVector = Icons.Outlined.Replay,
+                PhIcon(
+                  resId = PhosphorIcons.UndoRegular,
                   contentDescription = null,
                   tint = SweepColors.Keep,
-                  modifier = Modifier.size(14.dp),
+                  size = SweepSize.iconSm,
                 )
-                Spacer(modifier = Modifier.width(5.dp))
+                Spacer(modifier = Modifier.width(SweepSpacing.xs))
                 Text(
                   text = "Restore",
                   color = SweepColors.Keep,
                   fontSize = 12.sp,
-                  fontWeight = FontWeight.Bold,
+                  fontWeight = FontWeight.SemiBold,
                 )
               }
             }
@@ -275,13 +282,15 @@ fun RecycleBinScreen(
         }
       }
 
-      // Sticky delete footer with crisp single top divider
-      HorizontalDivider(color = SweepColors.Border, thickness = 1.dp)
+      // Floating action card sitting cleanly above the floating nav bar
       Column(
         modifier = Modifier
           .fillMaxWidth()
+          .padding(horizontal = SweepSpacing.lg)
+          .clip(RoundedCornerShape(SweepRadius.lg))
           .background(SweepColors.Surface)
-          .padding(horizontal = 16.dp, vertical = 12.dp),
+          .border(1.dp, SweepColors.BorderStrong, RoundedCornerShape(SweepRadius.lg))
+          .padding(SweepSpacing.md),
       ) {
         if (isDeleting) {
           Row(
@@ -289,19 +298,17 @@ fun RecycleBinScreen(
             horizontalArrangement = Arrangement.SpaceBetween,
           ) {
             Text(
-              text = "Deleting from storage",
+              text = "Deleting",
               color = SweepColors.Ink,
-              fontSize = 13.sp,
+              fontSize = 14.sp,
               fontWeight = FontWeight.SemiBold,
             )
             Text(
               text = "$deleteProgressCompleted / $deleteProgressTotal",
-              color = SweepColors.InkMuted,
-              fontSize = 12.sp,
-              style = TextStyle(fontFeatureSettings = "tnum"),
+              style = SweepText.tabular(size = 12.sp, weight = FontWeight.Medium, color = SweepColors.InkMuted),
             )
           }
-          Spacer(modifier = Modifier.height(8.dp))
+          Spacer(modifier = Modifier.height(SweepSpacing.sm))
           val progress = if (deleteProgressTotal > 0) {
             deleteProgressCompleted.toFloat() / deleteProgressTotal.toFloat()
           } else {
@@ -313,8 +320,8 @@ fun RecycleBinScreen(
             trackColor = SweepColors.SurfaceElevated,
             modifier = Modifier
               .fillMaxWidth()
-              .height(6.dp)
-              .clip(RoundedCornerShape(999.dp)),
+              .height(SweepSpacing.sm)
+              .clip(RoundedCornerShape(SweepRadius.pill)),
           )
         } else {
           Row(
@@ -322,19 +329,14 @@ fun RecycleBinScreen(
             horizontalArrangement = Arrangement.SpaceBetween,
             verticalAlignment = Alignment.CenterVertically,
           ) {
-            Column {
+            Column(modifier = Modifier.padding(start = SweepSpacing.xs)) {
               Text(
-                text = "Free ${FormatUtils.formatSizeMb(binTotalBytes)}",
-                color = SweepColors.Ink,
-                fontSize = 15.sp,
-                fontWeight = FontWeight.Bold,
-                style = TextStyle(fontFeatureSettings = "tnum"),
+                text = FormatUtils.formatSizeMb(binTotalBytes),
+                style = SweepText.tabular(size = 16.sp, weight = FontWeight.Bold, color = SweepColors.Ink),
               )
               Text(
-                text = "${binPhotos.size} ${if (binPhotos.size == 1) "photo" else "photos"} ready to delete",
-                color = SweepColors.InkMuted,
-                fontSize = 12.sp,
-                style = TextStyle(fontFeatureSettings = "tnum"),
+                text = "${binPhotos.size} ${if (binPhotos.size == 1) "photo" else "photos"}",
+                style = SweepText.tabular(size = 12.sp, weight = FontWeight.Normal, color = SweepColors.InkMuted),
               )
             }
             Button(
@@ -343,13 +345,20 @@ fun RecycleBinScreen(
                 containerColor = SweepColors.Delete,
                 contentColor = SweepColors.Background,
               ),
-              shape = RoundedCornerShape(14.dp),
-              modifier = Modifier.height(46.dp),
+              shape = RoundedCornerShape(SweepRadius.md),
+              modifier = Modifier.height(SweepSize.touchMin),
             ) {
+              PhIcon(
+                resId = PhosphorIcons.TrashFill,
+                contentDescription = null,
+                tint = SweepColors.Background,
+                size = SweepSize.iconSm,
+              )
+              Spacer(modifier = Modifier.width(SweepSpacing.sm))
               Text(
                 text = "Delete All",
                 fontWeight = FontWeight.Bold,
-                fontSize = 13.sp,
+                fontSize = 14.sp,
               )
             }
           }
@@ -366,10 +375,10 @@ fun RecycleBinScreen(
       Row(
         modifier = Modifier
           .fillMaxWidth()
-          .height(48.dp)
-          .clip(RoundedCornerShape(14.dp))
+          .height(SweepSize.touchMin)
+          .clip(RoundedCornerShape(SweepRadius.md))
           .background(SweepColors.KeepWash)
-          .border(1.dp, SweepColors.KeepBorder, RoundedCornerShape(14.dp))
+          .border(1.dp, SweepColors.KeepBorder, RoundedCornerShape(SweepRadius.md))
           .clickable {
             onRestorePhoto(photo)
             previewPhoto = null
@@ -377,14 +386,14 @@ fun RecycleBinScreen(
         horizontalArrangement = Arrangement.Center,
         verticalAlignment = Alignment.CenterVertically,
       ) {
-        Icon(
-          imageVector = Icons.Outlined.Replay,
+        PhIcon(
+          resId = PhosphorIcons.UndoRegular,
           contentDescription = null,
           tint = SweepColors.Keep,
-          modifier = Modifier.size(16.dp),
+          size = SweepSize.iconSm,
         )
-        Spacer(modifier = Modifier.width(6.dp))
-        Text(text = "Restore to Deck", color = SweepColors.Keep, fontSize = 13.sp, fontWeight = FontWeight.Bold)
+        Spacer(modifier = Modifier.width(SweepSpacing.sm))
+        Text(text = "Restore", color = SweepColors.Keep, fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
       }
     }
   }
@@ -392,15 +401,17 @@ fun RecycleBinScreen(
   if (showConfirmDialog) {
     AlertDialog(
       onDismissRequest = { showConfirmDialog = false },
+      shape = RoundedCornerShape(SweepRadius.xl),
       containerColor = SweepColors.SurfaceElevated,
       titleContentColor = SweepColors.Ink,
       textContentColor = SweepColors.InkMuted,
       title = {
-        Text(text = "Delete permanently?", fontWeight = FontWeight.Bold)
+        Text(text = "Delete permanently?", fontSize = 20.sp, fontWeight = FontWeight.Bold)
       },
       text = {
         Text(
-          text = "This removes ${binPhotos.size} ${if (binPhotos.size == 1) "photo" else "photos"} (${FormatUtils.formatSizeMb(binTotalBytes)}) directly from your device storage and bypasses the system recycle bin. This cannot be undone.",
+          text = "Remove ${binPhotos.size} ${if (binPhotos.size == 1) "photo" else "photos"} (${FormatUtils.formatSizeMb(binTotalBytes)}) from storage permanently. This cannot be undone.",
+          fontSize = 14.sp,
         )
       },
       confirmButton = {
@@ -413,14 +424,15 @@ fun RecycleBinScreen(
             containerColor = SweepColors.Delete,
             contentColor = SweepColors.Background,
           ),
-          shape = RoundedCornerShape(12.dp),
+          shape = RoundedCornerShape(SweepRadius.md),
+          modifier = Modifier.height(SweepSize.compactButton),
         ) {
-          Text(text = "Delete All", fontWeight = FontWeight.Bold)
+          Text(text = "Delete All", fontWeight = FontWeight.Bold, fontSize = 14.sp)
         }
       },
       dismissButton = {
         TextButton(onClick = { showConfirmDialog = false }) {
-          Text(text = "Cancel", color = SweepColors.Ink)
+          Text(text = "Cancel", color = SweepColors.Ink, fontSize = 14.sp)
         }
       },
     )

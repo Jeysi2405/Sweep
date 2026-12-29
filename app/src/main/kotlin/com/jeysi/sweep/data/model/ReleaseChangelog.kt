@@ -8,6 +8,16 @@ data class ReleaseLogEntry(
 object ReleaseChangelog {
   val entries: List<ReleaseLogEntry> = listOf(
     ReleaseLogEntry(
+      version = "1.1.4",
+      notes = listOf(
+        "Switched all app icons to Phosphor regular and filled icons",
+        "Changed app typography to Google Sans across all screens and numbers",
+        "Replaced the bottom bar with a floating pill navigation bar",
+        "Removed hint texts for a cleaner interface",
+        "Unified spacing, corner radius, touch targets, and card styles across all screens",
+      ),
+    ),
+    ReleaseLogEntry(
       version = "1.0.7",
       notes = listOf(
         "Redesigned app icon with frosted Swipe Stack dark cards and emerald glow",

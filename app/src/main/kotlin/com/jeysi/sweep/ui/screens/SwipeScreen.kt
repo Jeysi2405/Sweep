@@ -1,5 +1,6 @@
 package com.jeysi.sweep.ui.screens
 
+import androidx.annotation.DrawableRes
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -21,18 +22,10 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.outlined.Check
-import androidx.compose.material.icons.outlined.CheckCircle
-import androidx.compose.material.icons.outlined.Close
-import androidx.compose.material.icons.outlined.KeyboardArrowDown
-import androidx.compose.material.icons.outlined.Replay
-import androidx.compose.material.icons.outlined.SwapVert
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.Icon
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
@@ -48,22 +41,25 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.LocalHapticFeedback
-import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.jeysi.sweep.data.model.FolderFilter
 import com.jeysi.sweep.data.model.PhotoItem
 import com.jeysi.sweep.ui.SweepUiState
+import com.jeysi.sweep.ui.components.PhIcon
+import com.jeysi.sweep.ui.components.PhosphorIcons
 import com.jeysi.sweep.ui.components.PhotoPreviewDialog
 import com.jeysi.sweep.ui.components.SwipeCardDeck
 import com.jeysi.sweep.ui.components.SwipeDirection
 import com.jeysi.sweep.ui.theme.SweepColors
+import com.jeysi.sweep.ui.theme.SweepRadius
+import com.jeysi.sweep.ui.theme.SweepSize
+import com.jeysi.sweep.ui.theme.SweepSpacing
+import com.jeysi.sweep.ui.theme.SweepText
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -92,24 +88,27 @@ fun SwipeScreen(
   Column(
     modifier = modifier
       .fillMaxSize()
-      .padding(horizontal = 16.dp),
+      .padding(horizontal = SweepSpacing.lg)
+      .navigationBarsPadding()
+      .padding(bottom = SweepSize.floatingNavClearance),
   ) {
-    // Filter & sort bar
+    // Filter & sort bar (4dp/8dp grid rhythm)
     Row(
       modifier = Modifier
         .fillMaxWidth()
-        .padding(top = 2.dp, bottom = 10.dp),
+        .padding(top = SweepSpacing.xs, bottom = SweepSpacing.md),
       horizontalArrangement = Arrangement.SpaceBetween,
       verticalAlignment = Alignment.CenterVertically,
     ) {
       Row(
         modifier = Modifier
           .weight(1f, fill = false)
-          .clip(RoundedCornerShape(999.dp))
+          .height(SweepSize.compactButton)
+          .clip(RoundedCornerShape(SweepRadius.pill))
           .background(SweepColors.SurfaceElevated)
-          .border(1.dp, SweepColors.Border, RoundedCornerShape(999.dp))
+          .border(1.dp, SweepColors.Border, RoundedCornerShape(SweepRadius.pill))
           .clickable { showFolderSheet = true }
-          .padding(horizontal = 13.dp, vertical = 8.dp),
+          .padding(horizontal = SweepSpacing.md),
         verticalAlignment = Alignment.CenterVertically,
       ) {
         Text(
@@ -121,44 +120,43 @@ fun SwipeScreen(
           overflow = TextOverflow.Ellipsis,
           modifier = Modifier.weight(1f, fill = false),
         )
-        Spacer(modifier = Modifier.width(5.dp))
+        Spacer(modifier = Modifier.width(SweepSpacing.xs))
         Text(
           text = "${selectedFolder.remainingCount}",
-          color = SweepColors.InkMuted,
-          fontSize = 12.sp,
-          style = TextStyle(fontFeatureSettings = "tnum"),
+          style = SweepText.tabular(size = 12.sp, weight = FontWeight.Medium, color = SweepColors.InkMuted),
           maxLines = 1,
         )
-        Spacer(modifier = Modifier.width(2.dp))
-        Icon(
-          imageVector = Icons.Outlined.KeyboardArrowDown,
+        Spacer(modifier = Modifier.width(SweepSpacing.xs))
+        PhIcon(
+          resId = PhosphorIcons.CaretDownRegular,
           contentDescription = "Choose folder",
           tint = SweepColors.InkMuted,
-          modifier = Modifier.size(16.dp),
+          size = SweepSize.iconSm,
         )
       }
 
-      Spacer(modifier = Modifier.width(10.dp))
+      Spacer(modifier = Modifier.width(SweepSpacing.sm))
 
       Row(
         modifier = Modifier
-          .clip(RoundedCornerShape(999.dp))
+          .height(SweepSize.compactButton)
+          .clip(RoundedCornerShape(SweepRadius.pill))
           .background(SweepColors.SurfaceElevated)
-          .border(1.dp, SweepColors.Border, RoundedCornerShape(999.dp))
+          .border(1.dp, SweepColors.Border, RoundedCornerShape(SweepRadius.pill))
           .clickable {
             haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
             onToggleSort()
           }
-          .padding(horizontal = 13.dp, vertical = 8.dp),
+          .padding(horizontal = SweepSpacing.md),
         verticalAlignment = Alignment.CenterVertically,
       ) {
-        Icon(
-          imageVector = Icons.Outlined.SwapVert,
+        PhIcon(
+          resId = PhosphorIcons.SortRegular,
           contentDescription = null,
           tint = SweepColors.InkMuted,
-          modifier = Modifier.size(15.dp),
+          size = SweepSize.iconSm,
         )
-        Spacer(modifier = Modifier.width(4.dp))
+        Spacer(modifier = Modifier.width(SweepSpacing.xs))
         Text(
           text = uiState.sortOrder.label,
           color = SweepColors.Ink,
@@ -182,13 +180,13 @@ fun SwipeScreen(
             CircularProgressIndicator(
               color = SweepColors.Ink,
               strokeWidth = 2.5.dp,
-              modifier = Modifier.size(34.dp),
+              modifier = Modifier.size(32.dp),
             )
-            Spacer(modifier = Modifier.height(12.dp))
+            Spacer(modifier = Modifier.height(SweepSpacing.md))
             Text(
-              text = "Loading photos",
+              text = "Loading",
               color = SweepColors.InkMuted,
-              fontSize = 13.sp,
+              fontSize = 14.sp,
             )
           }
         }
@@ -220,29 +218,18 @@ fun SwipeScreen(
       }
     }
 
-    // Only show swipe hint and bottom action pills when cards are present
     if (uiState.deckPhotos.isNotEmpty()) {
-      Text(
-        text = "Swipe left to delete  ·  Tap to inspect  ·  Swipe right to keep",
-        color = SweepColors.InkMuted,
-        fontSize = 11.sp,
-        textAlign = TextAlign.Center,
-        modifier = Modifier
-          .fillMaxWidth()
-          .padding(top = 10.dp, bottom = 8.dp),
-      )
+      Spacer(modifier = Modifier.height(SweepSpacing.lg))
 
       val topPhoto = uiState.deckPhotos.firstOrNull()
       Row(
-        modifier = Modifier
-          .fillMaxWidth()
-          .padding(bottom = 12.dp),
-        horizontalArrangement = Arrangement.spacedBy(10.dp),
+        modifier = Modifier.fillMaxWidth(),
+        horizontalArrangement = Arrangement.spacedBy(SweepSpacing.sm),
         verticalAlignment = Alignment.CenterVertically,
       ) {
         ActionPillButton(
           label = "Delete",
-          icon = Icons.Outlined.Close,
+          iconRes = PhosphorIcons.XRegular,
           tint = SweepColors.Delete,
           background = SweepColors.DeleteWash,
           borderColor = SweepColors.DeleteBorder,
@@ -259,7 +246,7 @@ fun SwipeScreen(
 
         ActionPillButton(
           label = "Undo",
-          icon = Icons.Outlined.Replay,
+          iconRes = PhosphorIcons.UndoRegular,
           tint = SweepColors.Ink,
           background = SweepColors.SurfaceElevated,
           borderColor = SweepColors.Border,
@@ -268,12 +255,12 @@ fun SwipeScreen(
             haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
             onUndo()
           },
-          modifier = Modifier.weight(0.88f),
+          modifier = Modifier.weight(0.9f),
         )
 
         ActionPillButton(
           label = "Keep",
-          icon = Icons.Outlined.Check,
+          iconRes = PhosphorIcons.CheckRegular,
           tint = SweepColors.Keep,
           background = SweepColors.KeepWash,
           borderColor = SweepColors.KeepBorder,
@@ -288,8 +275,6 @@ fun SwipeScreen(
           modifier = Modifier.weight(1.1f),
         )
       }
-    } else {
-      Spacer(modifier = Modifier.height(12.dp))
     }
   }
 
@@ -300,7 +285,7 @@ fun SwipeScreen(
     ) {
       ActionPillButton(
         label = "Delete",
-        icon = Icons.Outlined.Close,
+        iconRes = PhosphorIcons.XRegular,
         tint = SweepColors.Delete,
         background = SweepColors.DeleteWash,
         borderColor = SweepColors.DeleteBorder,
@@ -314,7 +299,7 @@ fun SwipeScreen(
       )
       ActionPillButton(
         label = "Keep",
-        icon = Icons.Outlined.Check,
+        iconRes = PhosphorIcons.CheckRegular,
         tint = SweepColors.Keep,
         background = SweepColors.KeepWash,
         borderColor = SweepColors.KeepBorder,
@@ -340,54 +325,55 @@ fun SwipeScreen(
         modifier = Modifier
           .fillMaxWidth()
           .navigationBarsPadding()
-          .padding(horizontal = 16.dp)
-          .padding(bottom = 20.dp),
+          .padding(horizontal = SweepSpacing.lg)
+          .padding(bottom = SweepSpacing.xl),
       ) {
         Text(
-          text = "Filter by Folder",
+          text = "Folders",
           color = SweepColors.Ink,
-          fontSize = 18.sp,
+          fontSize = 20.sp,
           fontWeight = FontWeight.Bold,
-          modifier = Modifier.padding(horizontal = 4.dp, vertical = 8.dp),
+          modifier = Modifier.padding(bottom = SweepSpacing.md),
         )
         LazyColumn(
           modifier = Modifier
             .fillMaxWidth()
-            .heightIn(max = 420.dp),
-          verticalArrangement = Arrangement.spacedBy(8.dp),
+            .heightIn(max = 400.dp),
+          verticalArrangement = Arrangement.spacedBy(SweepSpacing.sm),
         ) {
           items(uiState.availableFolders, key = { it.bucketId ?: Long.MIN_VALUE }) { folder ->
             val isSelected = folder.bucketId == uiState.selectedFolderBucketId
             Row(
               modifier = Modifier
                 .fillMaxWidth()
-                .clip(RoundedCornerShape(14.dp))
+                .heightIn(min = SweepSize.touchMin)
+                .clip(RoundedCornerShape(SweepRadius.md))
                 .background(if (isSelected) SweepColors.SurfacePressed else SweepColors.SurfaceElevated)
                 .border(
                   1.dp,
                   if (isSelected) SweepColors.KeepBorder else SweepColors.Border,
-                  RoundedCornerShape(14.dp),
+                  RoundedCornerShape(SweepRadius.md),
                 )
                 .clickable {
                   onSelectFolder(folder.bucketId)
                   showFolderSheet = false
                 }
-                .padding(horizontal = 14.dp, vertical = 14.dp),
+                .padding(horizontal = SweepSpacing.lg, vertical = SweepSpacing.md),
               horizontalArrangement = Arrangement.SpaceBetween,
               verticalAlignment = Alignment.CenterVertically,
             ) {
               Row(
                 verticalAlignment = Alignment.CenterVertically,
-                modifier = Modifier.weight(1f).padding(end = 10.dp),
+                modifier = Modifier.weight(1f).padding(end = SweepSpacing.md),
               ) {
                 if (isSelected) {
-                  Icon(
-                    imageVector = Icons.Outlined.Check,
+                  PhIcon(
+                    resId = PhosphorIcons.CheckRegular,
                     contentDescription = null,
                     tint = SweepColors.Keep,
-                    modifier = Modifier.size(16.dp),
+                    size = SweepSize.iconSm,
                   )
-                  Spacer(modifier = Modifier.width(8.dp))
+                  Spacer(modifier = Modifier.width(SweepSpacing.sm))
                 }
                 Text(
                   text = folder.name,
@@ -399,10 +385,12 @@ fun SwipeScreen(
                 )
               }
               Text(
-                text = "${folder.remainingCount} left",
-                color = if (isSelected) SweepColors.Keep else SweepColors.InkMuted,
-                fontSize = 12.sp,
-                style = TextStyle(fontFeatureSettings = "tnum"),
+                text = "${folder.remainingCount}",
+                style = SweepText.tabular(
+                  size = 12.sp,
+                  weight = FontWeight.SemiBold,
+                  color = if (isSelected) SweepColors.Keep else SweepColors.InkMuted,
+                ),
               )
             }
           }
@@ -415,7 +403,7 @@ fun SwipeScreen(
 @Composable
 private fun ActionPillButton(
   label: String,
-  icon: ImageVector,
+  @DrawableRes iconRes: Int,
   tint: Color,
   background: Color,
   borderColor: Color,
@@ -425,28 +413,28 @@ private fun ActionPillButton(
 ) {
   Row(
     modifier = modifier
-      .height(54.dp)
+      .height(SweepSize.primaryButton)
       .alpha(if (enabled) 1f else 0.36f)
-      .clip(RoundedCornerShape(999.dp))
+      .clip(RoundedCornerShape(SweepRadius.pill))
       .background(background)
-      .border(1.dp, borderColor, RoundedCornerShape(999.dp))
+      .border(1.dp, borderColor, RoundedCornerShape(SweepRadius.pill))
       .clickable(enabled = enabled, onClick = onClick)
-      .padding(horizontal = 10.dp),
+      .padding(horizontal = SweepSpacing.md),
     horizontalArrangement = Arrangement.Center,
     verticalAlignment = Alignment.CenterVertically,
   ) {
-    Icon(
-      imageVector = icon,
+    PhIcon(
+      resId = iconRes,
       contentDescription = label,
       tint = tint,
-      modifier = Modifier.size(18.dp),
+      size = SweepSize.iconMd,
     )
-    Spacer(modifier = Modifier.width(5.dp))
+    Spacer(modifier = Modifier.width(SweepSpacing.xs))
     Text(
       text = label,
       color = tint,
-      fontSize = 13.sp,
-      fontWeight = FontWeight.Bold,
+      fontSize = 14.sp,
+      fontWeight = FontWeight.SemiBold,
       maxLines = 1,
     )
   }
@@ -466,97 +454,83 @@ private fun AllCaughtUpCard(
   Column(
     modifier = Modifier
       .fillMaxWidth()
-      .clip(RoundedCornerShape(24.dp))
+      .clip(RoundedCornerShape(SweepRadius.xl))
       .background(SweepColors.Surface)
-      .border(1.dp, SweepColors.Border, RoundedCornerShape(24.dp))
-      .padding(24.dp),
+      .border(1.dp, SweepColors.Border, RoundedCornerShape(SweepRadius.xl))
+      .padding(SweepSpacing.xl),
     horizontalAlignment = Alignment.CenterHorizontally,
   ) {
     Box(
       modifier = Modifier
-        .size(48.dp)
+        .size(SweepSize.touchMin)
         .clip(CircleShape)
         .background(SweepColors.KeepWash)
         .border(1.dp, SweepColors.KeepBorder, CircleShape),
       contentAlignment = Alignment.Center,
     ) {
-      Icon(
-        imageVector = Icons.Outlined.CheckCircle,
+      PhIcon(
+        resId = PhosphorIcons.CheckCircleFill,
         contentDescription = null,
         tint = SweepColors.Keep,
-        modifier = Modifier.size(26.dp),
+        size = SweepSize.iconLg,
       )
     }
 
-    Spacer(modifier = Modifier.height(14.dp))
+    Spacer(modifier = Modifier.height(SweepSpacing.lg))
 
     Text(
       text = "All Caught Up",
       color = SweepColors.Ink,
-      fontSize = 21.sp,
+      fontSize = 20.sp,
       fontWeight = FontWeight.Bold,
     )
-    Spacer(modifier = Modifier.height(6.dp))
-    Text(
-      text = if (isFilteredFolder) {
-        "You finished every photo in this folder."
-      } else {
-        "No more unreviewed photos on your device."
-      },
-      color = SweepColors.InkMuted,
-      fontSize = 13.sp,
-      textAlign = TextAlign.Center,
-    )
-    Spacer(modifier = Modifier.height(20.dp))
+
+    Spacer(modifier = Modifier.height(SweepSpacing.lg))
 
     Row(
       modifier = Modifier.fillMaxWidth(),
-      horizontalArrangement = Arrangement.spacedBy(10.dp),
+      horizontalArrangement = Arrangement.spacedBy(SweepSpacing.md),
     ) {
       Column(
         modifier = Modifier
           .weight(1f)
-          .clip(RoundedCornerShape(16.dp))
+          .clip(RoundedCornerShape(SweepRadius.lg))
           .background(SweepColors.SurfaceElevated)
-          .border(1.dp, SweepColors.Border, RoundedCornerShape(16.dp))
-          .padding(14.dp),
+          .border(1.dp, SweepColors.Border, RoundedCornerShape(SweepRadius.lg))
+          .padding(SweepSpacing.lg),
         horizontalAlignment = Alignment.CenterHorizontally,
       ) {
         Text(
           text = "$keptCount",
-          color = SweepColors.Keep,
-          fontSize = 20.sp,
-          fontWeight = FontWeight.Bold,
-          style = TextStyle(fontFeatureSettings = "tnum"),
+          style = SweepText.tabular(size = 20.sp, weight = FontWeight.Bold, color = SweepColors.Keep),
         )
+        Spacer(modifier = Modifier.height(SweepSpacing.xs))
         Text(text = "Kept", color = SweepColors.InkMuted, fontSize = 12.sp)
       }
 
       Column(
         modifier = Modifier
           .weight(1f)
-          .clip(RoundedCornerShape(16.dp))
+          .clip(RoundedCornerShape(SweepRadius.lg))
           .background(SweepColors.SurfaceElevated)
-          .border(1.dp, SweepColors.Border, RoundedCornerShape(16.dp))
-          .padding(14.dp),
+          .border(1.dp, SweepColors.Border, RoundedCornerShape(SweepRadius.lg))
+          .padding(SweepSpacing.lg),
         horizontalAlignment = Alignment.CenterHorizontally,
       ) {
         Text(
           text = "$binCount",
-          color = SweepColors.Delete,
-          fontSize = 20.sp,
-          fontWeight = FontWeight.Bold,
-          style = TextStyle(fontFeatureSettings = "tnum"),
+          style = SweepText.tabular(size = 20.sp, weight = FontWeight.Bold, color = SweepColors.Delete),
         )
+        Spacer(modifier = Modifier.height(SweepSpacing.xs))
         Text(text = "In Bin", color = SweepColors.InkMuted, fontSize = 12.sp)
       }
     }
 
-    Spacer(modifier = Modifier.height(18.dp))
+    Spacer(modifier = Modifier.height(SweepSpacing.lg))
 
     Column(
       modifier = Modifier.fillMaxWidth(),
-      verticalArrangement = Arrangement.spacedBy(8.dp),
+      verticalArrangement = Arrangement.spacedBy(SweepSpacing.sm),
     ) {
       if (isFilteredFolder) {
         Button(
@@ -565,12 +539,12 @@ private fun AllCaughtUpCard(
             containerColor = SweepColors.Ink,
             contentColor = SweepColors.Background,
           ),
-          shape = RoundedCornerShape(14.dp),
+          shape = RoundedCornerShape(SweepRadius.md),
           modifier = Modifier
             .fillMaxWidth()
-            .height(48.dp),
+            .height(SweepSize.touchMin),
         ) {
-          Text(text = "Show All Photos", fontWeight = FontWeight.Bold, fontSize = 13.sp)
+          Text(text = "Show All Photos", fontWeight = FontWeight.Bold, fontSize = 14.sp)
         }
       }
 
@@ -581,13 +555,13 @@ private fun AllCaughtUpCard(
             containerColor = SweepColors.DeleteWash,
             contentColor = SweepColors.Delete,
           ),
-          shape = RoundedCornerShape(14.dp),
+          shape = RoundedCornerShape(SweepRadius.md),
           modifier = Modifier
             .fillMaxWidth()
-            .height(48.dp)
-            .border(1.dp, SweepColors.DeleteBorder, RoundedCornerShape(14.dp)),
+            .height(SweepSize.touchMin)
+            .border(1.dp, SweepColors.DeleteBorder, RoundedCornerShape(SweepRadius.md)),
         ) {
-          Text(text = "Review Bin ($binCount)", fontWeight = FontWeight.Bold, fontSize = 13.sp)
+          Text(text = "Review Bin ($binCount)", fontWeight = FontWeight.Bold, fontSize = 14.sp)
         }
       }
 
@@ -595,12 +569,12 @@ private fun AllCaughtUpCard(
         OutlinedButton(
           onClick = onOpenKept,
           border = BorderStroke(1.dp, SweepColors.BorderStrong),
-          shape = RoundedCornerShape(14.dp),
+          shape = RoundedCornerShape(SweepRadius.md),
           modifier = Modifier
             .fillMaxWidth()
-            .height(48.dp),
+            .height(SweepSize.touchMin),
         ) {
-          Text(text = "Browse Kept Albums", color = SweepColors.Ink, fontSize = 13.sp)
+          Text(text = "Kept Albums", color = SweepColors.Ink, fontSize = 14.sp)
         }
       }
 
@@ -608,19 +582,19 @@ private fun AllCaughtUpCard(
         OutlinedButton(
           onClick = onUndo,
           border = BorderStroke(1.dp, SweepColors.Border),
-          shape = RoundedCornerShape(14.dp),
+          shape = RoundedCornerShape(SweepRadius.md),
           modifier = Modifier
             .fillMaxWidth()
-            .height(46.dp),
+            .height(SweepSize.touchMin),
         ) {
-          Icon(
-            imageVector = Icons.Outlined.Replay,
+          PhIcon(
+            resId = PhosphorIcons.UndoRegular,
             contentDescription = null,
             tint = SweepColors.InkMuted,
-            modifier = Modifier.size(16.dp),
+            size = SweepSize.iconSm,
           )
-          Spacer(modifier = Modifier.width(6.dp))
-          Text(text = "Undo Last Swipe", color = SweepColors.InkMuted, fontSize = 13.sp)
+          Spacer(modifier = Modifier.width(SweepSpacing.sm))
+          Text(text = "Undo", color = SweepColors.InkMuted, fontSize = 14.sp)
         }
       }
     }

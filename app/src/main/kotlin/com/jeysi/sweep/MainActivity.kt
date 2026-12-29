@@ -18,6 +18,7 @@ import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.activity.result.IntentSenderRequest
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.annotation.DrawableRes
 import androidx.compose.animation.Crossfade
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.tween
@@ -40,18 +41,6 @@ import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.outlined.ArrowBack
-import androidx.compose.material.icons.filled.Delete
-import androidx.compose.material.icons.filled.PhotoLibrary
-import androidx.compose.material.icons.filled.Style
-import androidx.compose.material.icons.outlined.BarChart
-import androidx.compose.material.icons.outlined.Close
-import androidx.compose.material.icons.outlined.DeleteOutline
-import androidx.compose.material.icons.outlined.PhotoLibrary
-import androidx.compose.material.icons.outlined.Style
-import androidx.compose.material3.HorizontalDivider
-import androidx.compose.material3.Icon
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Snackbar
 import androidx.compose.material3.SnackbarDuration
@@ -70,10 +59,9 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -95,12 +83,18 @@ import com.jeysi.sweep.ui.SweepViewModel
 import com.jeysi.sweep.ui.UpdateUiState
 import com.jeysi.sweep.ui.components.ConfettiOverlay
 import com.jeysi.sweep.ui.components.DeleteShatterOverlay
+import com.jeysi.sweep.ui.components.PhIcon
+import com.jeysi.sweep.ui.components.PhosphorIcons
 import com.jeysi.sweep.ui.screens.KeptAlbumsScreen
 import com.jeysi.sweep.ui.screens.PermissionGateScreen
 import com.jeysi.sweep.ui.screens.RecycleBinScreen
 import com.jeysi.sweep.ui.screens.StatsAndUpdateSheet
 import com.jeysi.sweep.ui.screens.SwipeScreen
 import com.jeysi.sweep.ui.theme.SweepColors
+import com.jeysi.sweep.ui.theme.SweepRadius
+import com.jeysi.sweep.ui.theme.SweepSize
+import com.jeysi.sweep.ui.theme.SweepSpacing
+import com.jeysi.sweep.ui.theme.SweepText
 import com.jeysi.sweep.ui.theme.SweepTheme
 import java.io.File
 
@@ -199,7 +193,6 @@ private fun SweepApp(
   var shatterTrigger by remember { mutableIntStateOf(0) }
   var shatterIntense by remember { mutableStateOf(false) }
 
-  // Back button closes album detail first, then returns to Swipe tab
   BackHandler(enabled = uiState.isAlbumDetailOpen || uiState.selectedTab != SweepTab.SWIPE) {
     if (uiState.isAlbumDetailOpen) {
       viewModel.closeAlbumDetail()
@@ -314,13 +307,18 @@ private fun SweepApp(
     Scaffold(
       containerColor = SweepColors.Background,
       snackbarHost = {
-        SnackbarHost(snackbarHostState) { data ->
+        SnackbarHost(
+          hostState = snackbarHostState,
+          modifier = Modifier
+            .navigationBarsPadding()
+            .padding(bottom = if (canLoadPhotos) SweepSize.floatingNavClearance else SweepSpacing.lg),
+        ) { data ->
           Snackbar(
             snackbarData = data,
             containerColor = SweepColors.SurfaceElevated,
             contentColor = SweepColors.Ink,
-            shape = RoundedCornerShape(999.dp),
-            modifier = Modifier.padding(horizontal = 20.dp, vertical = 8.dp),
+            shape = RoundedCornerShape(SweepRadius.pill),
+            modifier = Modifier.padding(horizontal = SweepSpacing.xl),
           )
         }
       },
@@ -328,42 +326,34 @@ private fun SweepApp(
         SweepTopBar(
           uiState = uiState,
           canLoadPhotos = canLoadPhotos,
+          isStatsOpen = showStatsSheet,
           hasUpdateDot = hasUpdateAvailable,
           onBackFromAlbum = { viewModel.closeAlbumDetail() },
           onOpenStats = { showStatsSheet = true },
         )
       },
-      bottomBar = {
-        if (canLoadPhotos) {
-          SweepBottomBar(
-            selectedTab = uiState.selectedTab,
-            binCount = uiState.binPhotos.size,
-            onSelectTab = { viewModel.selectTab(it) },
-          )
-        }
-      },
     ) { innerPadding ->
       Column(
         modifier = Modifier
           .fillMaxSize()
-          .padding(innerPadding),
+          .padding(top = innerPadding.calculateTopPadding()),
       ) {
         if (uiState.showUpdateBanner && uiState.updateState is UpdateUiState.Available) {
           val release = (uiState.updateState as UpdateUiState.Available).release
           Row(
             modifier = Modifier
               .fillMaxWidth()
-              .padding(horizontal = 16.dp, vertical = 4.dp)
-              .clip(RoundedCornerShape(12.dp))
+              .padding(horizontal = SweepSpacing.lg, vertical = SweepSpacing.xs)
+              .clip(RoundedCornerShape(SweepRadius.md))
               .background(SweepColors.AccentWash)
-              .border(1.dp, SweepColors.Accent.copy(alpha = 0.45f), RoundedCornerShape(12.dp))
+              .border(1.dp, SweepColors.Accent.copy(alpha = 0.45f), RoundedCornerShape(SweepRadius.md))
               .clickable { showStatsSheet = true }
-              .padding(start = 12.dp, end = 6.dp, top = 6.dp, bottom = 6.dp),
+              .padding(start = SweepSpacing.md, end = SweepSpacing.xs, top = SweepSpacing.xs, bottom = SweepSpacing.xs),
             horizontalArrangement = Arrangement.SpaceBetween,
             verticalAlignment = Alignment.CenterVertically,
           ) {
             Text(
-              text = "Update ${release.tagName} ready  ·  Tap to install",
+              text = "Update ${release.tagName} available",
               color = SweepColors.Accent,
               fontSize = 12.sp,
               fontWeight = FontWeight.SemiBold,
@@ -376,11 +366,11 @@ private fun SweepApp(
                 .clickable { viewModel.dismissUpdateBanner() },
               contentAlignment = Alignment.Center,
             ) {
-              Icon(
-                imageVector = Icons.Outlined.Close,
-                contentDescription = "Dismiss update banner",
+              PhIcon(
+                resId = PhosphorIcons.XRegular,
+                contentDescription = "Dismiss",
                 tint = SweepColors.InkMuted,
-                modifier = Modifier.size(16.dp),
+                size = SweepSize.iconSm,
               )
             }
           }
@@ -441,7 +431,19 @@ private fun SweepApp(
       }
     }
 
-    // Full-screen non-blocking particle overlays
+    // Floating Pill Navigation Bar (Apple HIG / Material 3 concentric capsule)
+    if (canLoadPhotos) {
+      FloatingSweepNavBar(
+        selectedTab = uiState.selectedTab,
+        binCount = uiState.binPhotos.size,
+        onSelectTab = { viewModel.selectTab(it) },
+        modifier = Modifier
+          .align(Alignment.BottomCenter)
+          .navigationBarsPadding()
+          .padding(horizontal = SweepSpacing.xl, vertical = SweepSpacing.md),
+      )
+    }
+
     ConfettiOverlay(burstTrigger = confettiTrigger)
     DeleteShatterOverlay(burstTrigger = shatterTrigger, intense = shatterIntense)
   }
@@ -462,6 +464,7 @@ private fun SweepApp(
 private fun SweepTopBar(
   uiState: SweepUiState,
   canLoadPhotos: Boolean,
+  isStatsOpen: Boolean,
   hasUpdateDot: Boolean,
   onBackFromAlbum: () -> Unit,
   onOpenStats: () -> Unit,
@@ -472,44 +475,47 @@ private fun SweepTopBar(
     modifier = Modifier
       .fillMaxWidth()
       .statusBarsPadding()
-      .padding(start = if (openedAlbum != null) 8.dp else 16.dp, end = 14.dp, top = 8.dp, bottom = 8.dp),
+      .padding(
+        start = if (openedAlbum != null) SweepSpacing.sm else SweepSpacing.lg,
+        end = SweepSpacing.lg,
+        top = SweepSpacing.sm,
+        bottom = SweepSpacing.sm,
+      ),
     horizontalArrangement = Arrangement.SpaceBetween,
     verticalAlignment = Alignment.CenterVertically,
   ) {
     if (openedAlbum != null) {
       Row(
         verticalAlignment = Alignment.CenterVertically,
-        modifier = Modifier.weight(1f).padding(end = 8.dp),
+        modifier = Modifier.weight(1f).padding(end = SweepSpacing.sm),
       ) {
         Box(
           modifier = Modifier
-            .size(40.dp)
+            .size(SweepSize.compactButton)
             .clip(CircleShape)
             .clickable(onClick = onBackFromAlbum),
           contentAlignment = Alignment.Center,
         ) {
-          Icon(
-            imageVector = Icons.AutoMirrored.Outlined.ArrowBack,
-            contentDescription = "Back to albums",
+          PhIcon(
+            resId = PhosphorIcons.ArrowLeftRegular,
+            contentDescription = "Back",
             tint = SweepColors.Ink,
-            modifier = Modifier.size(22.dp),
+            size = SweepSize.iconMd,
           )
         }
-        Spacer(modifier = Modifier.width(6.dp))
+        Spacer(modifier = Modifier.width(SweepSpacing.sm))
         Column {
           Text(
             text = openedAlbum.name,
             color = SweepColors.Ink,
-            fontSize = 18.sp,
+            fontSize = 16.sp,
             fontWeight = FontWeight.Bold,
             maxLines = 1,
             overflow = TextOverflow.Ellipsis,
           )
           Text(
-            text = "${openedAlbum.photos.size} ${if (openedAlbum.photos.size == 1) "photo" else "photos"}  ·  ${FormatUtils.formatSizeMb(openedAlbum.totalBytes)}",
-            color = SweepColors.InkMuted,
-            fontSize = 11.sp,
-            style = TextStyle(fontFeatureSettings = "tnum"),
+            text = "${openedAlbum.photos.size} · ${FormatUtils.formatSizeMb(openedAlbum.totalBytes)}",
+            style = SweepText.tabular(size = 12.sp, weight = FontWeight.Normal, color = SweepColors.InkMuted),
           )
         }
       }
@@ -517,7 +523,7 @@ private fun SweepTopBar(
       val title = when {
         !canLoadPhotos || uiState.selectedTab == SweepTab.SWIPE -> "Sweep"
         uiState.selectedTab == SweepTab.KEPT -> "Kept"
-        else -> "Recycle Bin"
+        else -> "Bin"
       }
       val pillText = when {
         !canLoadPhotos -> null
@@ -550,44 +556,40 @@ private fun SweepTopBar(
         Text(
           text = title,
           color = SweepColors.Ink,
-          fontSize = 22.sp,
+          fontSize = 24.sp,
           fontWeight = FontWeight.Bold,
-          letterSpacing = (-0.5).sp,
+          letterSpacing = (-0.4).sp,
         )
         if (pillText != null) {
-          Spacer(modifier = Modifier.width(10.dp))
+          Spacer(modifier = Modifier.width(SweepSpacing.sm))
           Text(
             text = pillText,
-            color = SweepColors.InkMuted,
-            fontSize = 12.sp,
-            fontWeight = FontWeight.Medium,
-            style = TextStyle(fontFeatureSettings = "tnum"),
+            style = SweepText.tabular(size = 12.sp, weight = FontWeight.Medium, color = SweepColors.InkMuted),
             modifier = Modifier
-              .clip(RoundedCornerShape(999.dp))
+              .clip(RoundedCornerShape(SweepRadius.pill))
               .background(SweepColors.Surface)
-              .border(1.dp, SweepColors.Border, RoundedCornerShape(999.dp))
-              .padding(horizontal = 9.dp, vertical = 3.dp),
+              .border(1.dp, SweepColors.Border, RoundedCornerShape(SweepRadius.pill))
+              .padding(horizontal = SweepSpacing.sm, vertical = SweepSpacing.xs),
           )
         }
       }
     }
 
-    // Crisp circular elevated Stats & Updates button
     Box {
       Box(
         modifier = Modifier
-          .size(38.dp)
+          .size(SweepSize.compactButton)
           .clip(CircleShape)
           .background(SweepColors.SurfaceElevated)
           .border(1.dp, SweepColors.Border, CircleShape)
           .clickable(onClick = onOpenStats),
         contentAlignment = Alignment.Center,
       ) {
-        Icon(
-          imageVector = Icons.Outlined.BarChart,
+        PhIcon(
+          resId = if (isStatsOpen) PhosphorIcons.ChartBarFill else PhosphorIcons.ChartBarRegular,
           contentDescription = "Stats and Updates",
           tint = SweepColors.Ink,
-          modifier = Modifier.size(19.dp),
+          size = SweepSize.iconMd,
         )
       }
       if (hasUpdateDot) {
@@ -606,61 +608,65 @@ private fun SweepTopBar(
 }
 
 @Composable
-private fun SweepBottomBar(
+private fun FloatingSweepNavBar(
   selectedTab: SweepTab,
   binCount: Int,
   onSelectTab: (SweepTab) -> Unit,
+  modifier: Modifier = Modifier,
 ) {
-  Column(
-    modifier = Modifier
+  val capsuleShape = RoundedCornerShape(SweepRadius.pill)
+  Row(
+    modifier = modifier
       .fillMaxWidth()
-      .background(SweepColors.Surface),
+      .height(SweepSize.floatingNavBarHeight)
+      .shadow(
+        elevation = 20.dp,
+        shape = capsuleShape,
+        ambientColor = Color.Black,
+        spotColor = Color.Black,
+      )
+      .clip(capsuleShape)
+      .background(SweepColors.SurfaceFloating)
+      .border(1.dp, SweepColors.BorderStrong, capsuleShape)
+      .padding(SweepSpacing.xs),
+    horizontalArrangement = Arrangement.spacedBy(SweepSpacing.xs),
+    verticalAlignment = Alignment.CenterVertically,
   ) {
-    HorizontalDivider(color = SweepColors.Border, thickness = 1.dp)
-    Row(
-      modifier = Modifier
-        .fillMaxWidth()
-        .navigationBarsPadding()
-        .padding(horizontal = 12.dp, vertical = 8.dp),
-      horizontalArrangement = Arrangement.spacedBy(8.dp),
-      verticalAlignment = Alignment.CenterVertically,
-    ) {
-      BottomNavItem(
-        label = SweepTab.SWIPE.label,
-        selectedIcon = Icons.Filled.Style,
-        unselectedIcon = Icons.Outlined.Style,
-        selected = selectedTab == SweepTab.SWIPE,
-        badgeCount = 0,
-        onClick = { onSelectTab(SweepTab.SWIPE) },
-        modifier = Modifier.weight(1f),
-      )
-      BottomNavItem(
-        label = SweepTab.KEPT.label,
-        selectedIcon = Icons.Filled.PhotoLibrary,
-        unselectedIcon = Icons.Outlined.PhotoLibrary,
-        selected = selectedTab == SweepTab.KEPT,
-        badgeCount = 0,
-        onClick = { onSelectTab(SweepTab.KEPT) },
-        modifier = Modifier.weight(1f),
-      )
-      BottomNavItem(
-        label = SweepTab.BIN.label,
-        selectedIcon = Icons.Filled.Delete,
-        unselectedIcon = Icons.Outlined.DeleteOutline,
-        selected = selectedTab == SweepTab.BIN,
-        badgeCount = binCount,
-        onClick = { onSelectTab(SweepTab.BIN) },
-        modifier = Modifier.weight(1f),
-      )
-    }
+    FloatingNavItem(
+      label = SweepTab.SWIPE.label,
+      filledIconRes = PhosphorIcons.CardsFill,
+      regularIconRes = PhosphorIcons.CardsRegular,
+      selected = selectedTab == SweepTab.SWIPE,
+      badgeCount = 0,
+      onClick = { onSelectTab(SweepTab.SWIPE) },
+      modifier = Modifier.weight(1f),
+    )
+    FloatingNavItem(
+      label = SweepTab.KEPT.label,
+      filledIconRes = PhosphorIcons.ImagesFill,
+      regularIconRes = PhosphorIcons.ImagesRegular,
+      selected = selectedTab == SweepTab.KEPT,
+      badgeCount = 0,
+      onClick = { onSelectTab(SweepTab.KEPT) },
+      modifier = Modifier.weight(1f),
+    )
+    FloatingNavItem(
+      label = SweepTab.BIN.label,
+      filledIconRes = PhosphorIcons.TrashFill,
+      regularIconRes = PhosphorIcons.TrashRegular,
+      selected = selectedTab == SweepTab.BIN,
+      badgeCount = binCount,
+      onClick = { onSelectTab(SweepTab.BIN) },
+      modifier = Modifier.weight(1f),
+    )
   }
 }
 
 @Composable
-private fun BottomNavItem(
+private fun FloatingNavItem(
   label: String,
-  selectedIcon: ImageVector,
-  unselectedIcon: ImageVector,
+  @DrawableRes filledIconRes: Int,
+  @DrawableRes regularIconRes: Int,
   selected: Boolean,
   badgeCount: Int,
   onClick: () -> Unit,
@@ -671,51 +677,55 @@ private fun BottomNavItem(
     animationSpec = tween(160),
     label = "NavContentColor",
   )
-  val bgColor by animateColorAsState(
+  val pillColor by animateColorAsState(
     targetValue = if (selected) SweepColors.SurfaceElevated else Color.Transparent,
     animationSpec = tween(160),
-    label = "NavBgColor",
+    label = "NavPillColor",
+  )
+  val borderColor by animateColorAsState(
+    targetValue = if (selected) SweepColors.BorderStrong else Color.Transparent,
+    animationSpec = tween(160),
+    label = "NavBorderColor",
   )
 
+  val pillShape = RoundedCornerShape(SweepRadius.pill)
   Column(
     modifier = modifier
-      .clip(RoundedCornerShape(14.dp))
-      .background(bgColor)
-      .clickable(onClick = onClick)
-      .padding(vertical = 8.dp),
+      .height(SweepSize.primaryButton)
+      .clip(pillShape)
+      .background(pillColor)
+      .border(1.dp, borderColor, pillShape)
+      .clickable(onClick = onClick),
     horizontalAlignment = Alignment.CenterHorizontally,
     verticalArrangement = Arrangement.Center,
   ) {
     Box(contentAlignment = Alignment.Center) {
-      Icon(
-        imageVector = if (selected) selectedIcon else unselectedIcon,
+      PhIcon(
+        resId = if (selected) filledIconRes else regularIconRes,
         contentDescription = label,
         tint = contentColor,
-        modifier = Modifier.size(22.dp),
+        size = SweepSize.iconMd,
       )
       if (badgeCount > 0) {
         Text(
           text = if (badgeCount > 99) "99+" else "$badgeCount",
-          color = SweepColors.Background,
-          fontSize = 9.sp,
-          fontWeight = FontWeight.Bold,
-          style = TextStyle(fontFeatureSettings = "tnum"),
+          style = SweepText.tabular(size = 10.sp, weight = FontWeight.Bold, color = SweepColors.Background),
           modifier = Modifier
             .align(Alignment.TopEnd)
-            .offset(x = 12.dp, y = (-5).dp)
-            .clip(RoundedCornerShape(999.dp))
+            .offset(x = 12.dp, y = (-4).dp)
+            .clip(RoundedCornerShape(SweepRadius.pill))
             .background(SweepColors.Delete)
-            .border(1.5.dp, SweepColors.Surface, RoundedCornerShape(999.dp))
-            .padding(horizontal = 5.dp, vertical = 1.dp),
+            .border(1.5.dp, SweepColors.Surface, RoundedCornerShape(SweepRadius.pill))
+            .padding(horizontal = 4.dp, vertical = 1.dp),
         )
       }
     }
-    Spacer(modifier = Modifier.height(3.dp))
+    Spacer(modifier = Modifier.height(2.dp))
     Text(
       text = label,
       color = contentColor,
       fontSize = 11.sp,
-      fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium,
+      fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Medium,
     )
   }
 }
