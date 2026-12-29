@@ -10,6 +10,8 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.asPaddingValues
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -17,6 +19,7 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.statusBars
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -41,6 +44,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.jeysi.sweep.data.model.PhotoItem
@@ -60,6 +64,7 @@ import kotlin.math.abs
 @Composable
 fun SwipeScreen(
   uiState: SweepUiState,
+  topInset: Dp,
   onSwipeLeftDelete: (PhotoItem) -> Unit,
   onSwipeRightKeep: (PhotoItem) -> Unit,
   onUndo: () -> Unit,
@@ -70,6 +75,7 @@ fun SwipeScreen(
   modifier: Modifier = Modifier,
 ) {
   val haptics = LocalHapticFeedback.current
+  val statusBarTop = WindowInsets.statusBars.asPaddingValues().calculateTopPadding()
   var previewPhoto by remember { mutableStateOf<PhotoItem?>(null) }
   var actionCounter by remember { mutableIntStateOf(0) }
   var programmaticAction by remember { mutableStateOf<Pair<Int, SwipeDirection>?>(null) }
@@ -79,7 +85,11 @@ fun SwipeScreen(
     Box(
       modifier = Modifier
         .fillMaxSize()
-        .padding(horizontal = SweepSpacing.lg, vertical = SweepSpacing.xs)
+        .padding(
+          start = SweepSpacing.lg,
+          end = SweepSpacing.lg,
+          top = statusBarTop + topInset + SweepSpacing.xs,
+        )
         .navigationBarsPadding()
         .padding(bottom = 148.dp),
       contentAlignment = Alignment.Center,

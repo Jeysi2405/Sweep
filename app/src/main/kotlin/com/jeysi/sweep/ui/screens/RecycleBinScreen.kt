@@ -21,8 +21,9 @@ import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.statusBars
 import androidx.compose.foundation.lazy.grid.GridCells
+import androidx.compose.foundation.lazy.grid.GridItemSpan
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.foundation.shape.CircleShape
@@ -45,6 +46,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import coil.compose.AsyncImage
@@ -67,6 +69,7 @@ fun RecycleBinScreen(
   isDeleting: Boolean,
   deleteProgressCompleted: Int,
   deleteProgressTotal: Int,
+  topInset: Dp,
   onRestorePhoto: (PhotoItem) -> Unit,
   onRestoreAll: () -> Unit,
   onConfirmEmptyBin: () -> Unit,
@@ -76,6 +79,7 @@ fun RecycleBinScreen(
 ) {
   var showConfirmDialog by remember { mutableStateOf(false) }
   var previewPhoto by remember { mutableStateOf<PhotoItem?>(null) }
+  val statusBarTop = WindowInsets.statusBars.asPaddingValues().calculateTopPadding()
   val navBarBottom = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
 
   Box(modifier = modifier.fillMaxSize()) {
@@ -84,7 +88,7 @@ fun RecycleBinScreen(
         modifier = Modifier
           .fillMaxSize()
           .navigationBarsPadding()
-          .padding(bottom = SweepSize.floatingNavClearance)
+          .padding(top = statusBarTop + topInset, bottom = SweepSize.floatingNavClearance)
           .padding(SweepSpacing.xl),
         contentAlignment = Alignment.Center,
       ) {
@@ -128,137 +132,124 @@ fun RecycleBinScreen(
         }
       }
     } else {
-      Column(modifier = Modifier.fillMaxSize()) {
+      LazyVerticalGrid(
+        columns = GridCells.Fixed(2),
+        contentPadding = PaddingValues(
+          start = SweepSpacing.lg,
+          top = statusBarTop + topInset + SweepSpacing.sm,
+          end = SweepSpacing.lg,
+          bottom = navBarBottom + 168.dp,
+        ),
+        horizontalArrangement = Arrangement.spacedBy(SweepSpacing.md),
+        verticalArrangement = Arrangement.spacedBy(SweepSpacing.md),
+        modifier = Modifier.fillMaxSize(),
+      ) {
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R && !hasAllFilesAccess) {
-          Row(
-            modifier = Modifier
-              .fillMaxWidth()
-              .padding(horizontal = SweepSpacing.lg, vertical = SweepSpacing.xs)
-              .clip(RoundedCornerShape(SweepRadius.lg))
-              .background(SweepColors.SurfaceElevated)
-              .border(1.dp, SweepColors.BorderStrong, RoundedCornerShape(SweepRadius.lg))
-              .padding(horizontal = SweepSpacing.md, vertical = SweepSpacing.sm),
-            horizontalArrangement = Arrangement.SpaceBetween,
-            verticalAlignment = Alignment.CenterVertically,
-          ) {
-            Text(
-              text = "All Files Access off",
-              color = SweepColors.InkMuted,
-              fontSize = 12.sp,
-              fontWeight = FontWeight.Medium,
-            )
-            Text(
-              text = "Enable",
-              color = SweepColors.Accent,
-              fontSize = 12.sp,
-              fontWeight = FontWeight.SemiBold,
+          item(span = { GridItemSpan(2) }) {
+            Row(
               modifier = Modifier
-                .clip(RoundedCornerShape(SweepRadius.pill))
-                .background(SweepColors.AccentWash)
-                .clickable(onClick = onEnableAllFilesAccess)
-                .padding(horizontal = SweepSpacing.md, vertical = SweepSpacing.xs),
-            )
+                .fillMaxWidth()
+                .clip(RoundedCornerShape(SweepRadius.lg))
+                .background(SweepColors.SurfaceElevated)
+                .border(1.dp, SweepColors.BorderStrong, RoundedCornerShape(SweepRadius.lg))
+                .padding(horizontal = SweepSpacing.md, vertical = SweepSpacing.sm),
+              horizontalArrangement = Arrangement.SpaceBetween,
+              verticalAlignment = Alignment.CenterVertically,
+            ) {
+              Text(
+                text = "All Files Access off",
+                color = SweepColors.InkMuted,
+                fontSize = 12.sp,
+                fontWeight = FontWeight.Medium,
+              )
+              Text(
+                text = "Enable",
+                color = SweepColors.Accent,
+                fontSize = 12.sp,
+                fontWeight = FontWeight.SemiBold,
+                modifier = Modifier
+                  .clip(RoundedCornerShape(SweepRadius.pill))
+                  .background(SweepColors.AccentWash)
+                  .clickable(onClick = onEnableAllFilesAccess)
+                  .padding(horizontal = SweepSpacing.md, vertical = SweepSpacing.xs),
+              )
+            }
           }
         }
 
-        // Full-bleed edge-to-edge grid scrolling smoothly behind the dual floating bars
-        LazyVerticalGrid(
-          columns = GridCells.Fixed(2),
-          contentPadding = PaddingValues(
-            start = SweepSpacing.lg,
-            top = SweepSpacing.sm,
-            end = SweepSpacing.lg,
-            bottom = navBarBottom + 168.dp,
-          ),
-          horizontalArrangement = Arrangement.spacedBy(SweepSpacing.md),
-          verticalArrangement = Arrangement.spacedBy(SweepSpacing.md),
-          modifier = Modifier
-            .fillMaxWidth()
-            .weight(1f),
-        ) {
-          items(binPhotos, key = { it.id }) { photo ->
-            Column(
+        items(binPhotos, key = { it.id }) { photo ->
+          Column(
+            modifier = Modifier
+              .clip(RoundedCornerShape(SweepRadius.lg))
+              .background(SweepColors.Surface)
+              .border(1.dp, SweepColors.Border, RoundedCornerShape(SweepRadius.lg)),
+          ) {
+            Box(
               modifier = Modifier
-                .clip(RoundedCornerShape(SweepRadius.lg))
-                .background(SweepColors.Surface)
-                .border(1.dp, SweepColors.Border, RoundedCornerShape(SweepRadius.lg)),
+                .fillMaxWidth()
+                .aspectRatio(1.1f)
+                .background(SweepColors.PhotoFrameBg)
+                .clickable(enabled = !isDeleting) { previewPhoto = photo },
             ) {
+              AsyncImage(
+                model = photo.contentUriString,
+                contentDescription = photo.displayName,
+                contentScale = ContentScale.Fit,
+                modifier = Modifier.fillMaxSize(),
+              )
+              Text(
+                text = FormatUtils.formatSizeMb(photo.sizeBytes),
+                style = SweepText.tabular(size = 11.sp, weight = FontWeight.SemiBold, color = SweepColors.Ink),
+                modifier = Modifier
+                  .align(Alignment.BottomEnd)
+                  .padding(SweepSpacing.sm)
+                  .clip(RoundedCornerShape(SweepRadius.sm))
+                  .background(SweepColors.PillDark)
+                  .padding(horizontal = SweepSpacing.sm, vertical = SweepSpacing.xs),
+              )
+            }
+
+            Column(
+              modifier = Modifier.padding(SweepSpacing.md),
+              verticalArrangement = Arrangement.spacedBy(SweepSpacing.sm),
+            ) {
+              Text(
+                text = photo.displayName,
+                color = SweepColors.Ink,
+                fontSize = 12.sp,
+                fontWeight = FontWeight.Medium,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+              )
+              // Icon-only Restore button per tile
               Box(
                 modifier = Modifier
                   .fillMaxWidth()
-                  .aspectRatio(1.1f)
-                  .background(SweepColors.SurfaceElevated)
-                  .clickable(enabled = !isDeleting) { previewPhoto = photo },
+                  .height(SweepSize.compactButton)
+                  .clip(RoundedCornerShape(SweepRadius.md))
+                  .background(SweepColors.KeepSolidBg)
+                  .clickable(enabled = !isDeleting) { onRestorePhoto(photo) },
+                contentAlignment = Alignment.Center,
               ) {
-                AsyncImage(
-                  model = photo.contentUriString,
-                  contentDescription = photo.displayName,
-                  contentScale = ContentScale.Crop,
-                  modifier = Modifier.fillMaxSize(),
+                PhIcon(
+                  resId = PhosphorIcons.UndoRegular,
+                  contentDescription = "Restore",
+                  tint = SweepColors.Keep,
+                  size = SweepSize.iconMd,
                 )
-                Text(
-                  text = FormatUtils.formatSizeMb(photo.sizeBytes),
-                  style = SweepText.tabular(size = 11.sp, weight = FontWeight.SemiBold, color = SweepColors.Ink),
-                  modifier = Modifier
-                    .align(Alignment.BottomEnd)
-                    .padding(SweepSpacing.sm)
-                    .clip(RoundedCornerShape(SweepRadius.sm))
-                    .background(SweepColors.PillDark)
-                    .padding(horizontal = SweepSpacing.sm, vertical = SweepSpacing.xs),
-                )
-              }
-
-              Column(
-                modifier = Modifier.padding(SweepSpacing.md),
-                verticalArrangement = Arrangement.spacedBy(SweepSpacing.sm),
-              ) {
-                Text(
-                  text = photo.displayName,
-                  color = SweepColors.Ink,
-                  fontSize = 12.sp,
-                  fontWeight = FontWeight.Medium,
-                  maxLines = 1,
-                  overflow = TextOverflow.Ellipsis,
-                )
-                Row(
-                  modifier = Modifier
-                    .fillMaxWidth()
-                    .height(SweepSize.compactButton)
-                    .clip(RoundedCornerShape(SweepRadius.md))
-                    .background(SweepColors.KeepWash)
-                    .border(1.dp, SweepColors.KeepBorder, RoundedCornerShape(SweepRadius.md))
-                    .clickable(enabled = !isDeleting) { onRestorePhoto(photo) },
-                  horizontalArrangement = Arrangement.Center,
-                  verticalAlignment = Alignment.CenterVertically,
-                ) {
-                  PhIcon(
-                    resId = PhosphorIcons.UndoRegular,
-                    contentDescription = null,
-                    tint = SweepColors.Keep,
-                    size = SweepSize.iconSm,
-                  )
-                  Spacer(modifier = Modifier.width(SweepSpacing.xs))
-                  Text(
-                    text = "Restore",
-                    color = SweepColors.Keep,
-                    fontSize = 12.sp,
-                    fontWeight = FontWeight.SemiBold,
-                  )
-                }
               }
             }
           }
         }
       }
 
-      // Floating Restore + Delete buttons directly above the main floating nav bar (no dark backing)
+      // Split icon-only floating Restore (left) & Bin Delete (right) buttons above main floating nav bar
       Box(
         modifier = Modifier
           .align(Alignment.BottomCenter)
           .navigationBarsPadding()
           .padding(start = SweepSpacing.lg, end = SweepSpacing.lg, bottom = 80.dp)
-          .fillMaxWidth()
-          .height(SweepSize.touchMin),
+          .fillMaxWidth(),
         contentAlignment = Alignment.Center,
       ) {
         if (isDeleting) {
@@ -302,60 +293,39 @@ fun RecycleBinScreen(
           }
         } else {
           Row(
-            modifier = Modifier.fillMaxSize(),
-            horizontalArrangement = Arrangement.spacedBy(SweepSpacing.sm),
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.SpaceBetween,
             verticalAlignment = Alignment.CenterVertically,
           ) {
-            Row(
+            Box(
               modifier = Modifier
-                .weight(1f)
-                .height(SweepSize.touchMin)
-                .clip(RoundedCornerShape(SweepRadius.pill))
+                .size(SweepSize.primaryButton)
+                .clip(CircleShape)
                 .background(SweepColors.KeepSolidBg)
-                .clickable(onClick = onRestoreAll)
-                .padding(horizontal = SweepSpacing.md),
-              horizontalArrangement = Arrangement.Center,
-              verticalAlignment = Alignment.CenterVertically,
+                .clickable(onClick = onRestoreAll),
+              contentAlignment = Alignment.Center,
             ) {
               PhIcon(
                 resId = PhosphorIcons.UndoRegular,
-                contentDescription = "Restore",
+                contentDescription = "Restore all",
                 tint = SweepColors.Keep,
-                size = SweepSize.iconSm,
-              )
-              Spacer(modifier = Modifier.width(SweepSpacing.xs))
-              Text(
-                text = "Restore",
-                color = SweepColors.Keep,
-                fontSize = 12.sp,
-                fontWeight = FontWeight.SemiBold,
-                maxLines = 1,
+                size = SweepSize.iconLg,
               )
             }
 
-            Row(
+            Box(
               modifier = Modifier
-                .weight(1.35f)
-                .height(SweepSize.touchMin)
-                .clip(RoundedCornerShape(SweepRadius.pill))
+                .size(SweepSize.primaryButton)
+                .clip(CircleShape)
                 .background(SweepColors.Delete)
-                .clickable { showConfirmDialog = true }
-                .padding(horizontal = SweepSpacing.md),
-              horizontalArrangement = Arrangement.Center,
-              verticalAlignment = Alignment.CenterVertically,
+                .clickable { showConfirmDialog = true },
+              contentAlignment = Alignment.Center,
             ) {
               PhIcon(
                 resId = PhosphorIcons.TrashFill,
-                contentDescription = "Delete",
+                contentDescription = "Delete all",
                 tint = SweepColors.Background,
-                size = SweepSize.iconSm,
-              )
-              Spacer(modifier = Modifier.width(SweepSpacing.xs))
-              Text(
-                text = "Delete (${FormatUtils.formatSizeMb(binTotalBytes)})",
-                style = SweepText.tabular(size = 12.sp, weight = FontWeight.Bold, color = SweepColors.Background),
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
+                size = SweepSize.iconLg,
               )
             }
           }
@@ -369,28 +339,24 @@ fun RecycleBinScreen(
       photo = photo,
       onDismiss = { previewPhoto = null },
     ) {
-      Row(
+      Box(
         modifier = Modifier
           .fillMaxWidth()
           .height(SweepSize.touchMin)
           .clip(RoundedCornerShape(SweepRadius.md))
-          .background(SweepColors.KeepWash)
-          .border(1.dp, SweepColors.KeepBorder, RoundedCornerShape(SweepRadius.md))
+          .background(SweepColors.KeepSolidBg)
           .clickable {
             onRestorePhoto(photo)
             previewPhoto = null
           },
-        horizontalArrangement = Arrangement.Center,
-        verticalAlignment = Alignment.CenterVertically,
+        contentAlignment = Alignment.Center,
       ) {
         PhIcon(
           resId = PhosphorIcons.UndoRegular,
-          contentDescription = null,
+          contentDescription = "Restore",
           tint = SweepColors.Keep,
-          size = SweepSize.iconSm,
+          size = SweepSize.iconMd,
         )
-        Spacer(modifier = Modifier.width(SweepSpacing.sm))
-        Text(text = "Restore", color = SweepColors.Keep, fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
       }
     }
   }

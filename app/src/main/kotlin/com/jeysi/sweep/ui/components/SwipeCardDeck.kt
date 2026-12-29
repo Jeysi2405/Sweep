@@ -294,7 +294,7 @@ private fun PhotoDeckCard(
   Box(
     modifier = modifier
       .clip(cardShape)
-      .background(SweepColors.Surface)
+      .background(SweepColors.PhotoFrameBg)
       .border(1.dp, dynamicBorderColor, cardShape),
   ) {
     // Fit the full photo inside the screen/card without cropping

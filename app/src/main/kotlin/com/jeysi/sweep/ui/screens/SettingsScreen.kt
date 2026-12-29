@@ -1,6 +1,5 @@
 package com.jeysi.sweep.ui.screens
 
-import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -14,11 +13,14 @@ import androidx.compose.foundation.layout.asPaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.statusBars
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
@@ -26,7 +28,6 @@ import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.LinearProgressIndicator
-import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -38,9 +39,15 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.jeysi.sweep.data.model.ChangelogItem
+import com.jeysi.sweep.data.model.ChangelogKind
 import com.jeysi.sweep.data.model.FormatUtils
+import com.jeysi.sweep.data.model.LegalDocument
+import com.jeysi.sweep.data.model.LegalDocuments
 import com.jeysi.sweep.data.model.ReleaseChangelog
 import com.jeysi.sweep.ui.SweepUiState
 import com.jeysi.sweep.ui.UpdateUiState
@@ -55,13 +62,15 @@ import com.jeysi.sweep.ui.theme.SweepText
 @Composable
 fun SettingsScreen(
   uiState: SweepUiState,
+  topInset: Dp,
   onCheckForUpdates: () -> Unit,
   onDownloadAndInstall: () -> Unit,
-  onResetKeptHistory: () -> Unit,
   modifier: Modifier = Modifier,
 ) {
-  var showChangelog by remember { mutableStateOf(false) }
-  var confirmResetKept by remember { mutableStateOf(false) }
+  var showOlderChangelogs by remember { mutableStateOf(false) }
+  var openedLegalDoc by remember { mutableStateOf<LegalDocument?>(null) }
+
+  val statusBarTop = WindowInsets.statusBars.asPaddingValues().calculateTopPadding()
   val navBarBottom = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
 
   val updateState = uiState.updateState
@@ -69,7 +78,9 @@ fun SettingsScreen(
     updateState is UpdateUiState.ReadyToInstall
   val isChecking = updateState is UpdateUiState.Checking
   val isDownloading = updateState is UpdateUiState.Downloading
-  val canResetKept = uiState.keptAlbums.isNotEmpty()
+
+  val currentChangelog = ReleaseChangelog.entries.firstOrNull()
+  val olderChangelogs = ReleaseChangelog.entries.drop(1)
 
   Column(
     modifier = modifier
@@ -78,12 +89,12 @@ fun SettingsScreen(
       .padding(
         start = SweepSpacing.lg,
         end = SweepSpacing.lg,
-        top = SweepSpacing.sm,
+        top = statusBarTop + topInset + SweepSpacing.sm,
         bottom = navBarBottom + 104.dp,
       ),
     verticalArrangement = Arrangement.spacedBy(SweepSpacing.md),
   ) {
-    // App Update & Release Log card (no dividers)
+    // App Update & Changelog card
     Column(
       modifier = Modifier
         .fillMaxWidth()
@@ -93,7 +104,6 @@ fun SettingsScreen(
         .padding(SweepSpacing.lg),
       verticalArrangement = Arrangement.spacedBy(SweepSpacing.md),
     ) {
-      // Header row: Icon + App Update + version beside name + Check button on the right edge
       Row(
         modifier = Modifier.fillMaxWidth(),
         horizontalArrangement = Arrangement.SpaceBetween,
@@ -242,44 +252,55 @@ fun SettingsScreen(
         -> Unit
       }
 
-      Row(
-        modifier = Modifier
-          .fillMaxWidth()
-          .clip(RoundedCornerShape(SweepRadius.sm))
-          .clickable { showChangelog = !showChangelog }
-          .padding(vertical = SweepSpacing.xs),
-        horizontalArrangement = Arrangement.SpaceBetween,
-        verticalAlignment = Alignment.CenterVertically,
-      ) {
-        Text(
-          text = "Release Log",
-          color = SweepColors.InkMuted,
-          fontSize = 12.sp,
-          fontWeight = FontWeight.SemiBold,
-        )
-        PhIcon(
-          resId = if (showChangelog) PhosphorIcons.CaretUpRegular else PhosphorIcons.CaretDownRegular,
-          contentDescription = null,
-          tint = SweepColors.InkMuted,
-          size = SweepSize.iconSm,
-        )
+      // Current version changelog always shown with colored kind bullets
+      if (currentChangelog != null) {
+        Column(verticalArrangement = Arrangement.spacedBy(SweepSpacing.xs)) {
+          Text(
+            text = "What's new in v${currentChangelog.version}",
+            style = SweepText.tabular(size = 12.sp, weight = FontWeight.SemiBold, color = SweepColors.Ink),
+          )
+          currentChangelog.notes.forEach { item ->
+            ChangelogBulletRow(item = item)
+          }
+        }
       }
 
-      if (showChangelog) {
-        Column(verticalArrangement = Arrangement.spacedBy(SweepSpacing.md)) {
-          ReleaseChangelog.entries.forEach { entry ->
-            Column(verticalArrangement = Arrangement.spacedBy(SweepSpacing.xs)) {
-              Text(
-                text = "v${entry.version}",
-                style = SweepText.tabular(size = 12.sp, weight = FontWeight.Bold, color = SweepColors.Ink),
-              )
-              entry.notes.forEach { line ->
+      // Collapsible menu for older changelogs
+      if (olderChangelogs.isNotEmpty()) {
+        Row(
+          modifier = Modifier
+            .fillMaxWidth()
+            .clip(RoundedCornerShape(SweepRadius.sm))
+            .clickable { showOlderChangelogs = !showOlderChangelogs }
+            .padding(vertical = SweepSpacing.xs),
+          horizontalArrangement = Arrangement.SpaceBetween,
+          verticalAlignment = Alignment.CenterVertically,
+        ) {
+          Text(
+            text = "Older Changelogs",
+            color = SweepColors.InkMuted,
+            fontSize = 12.sp,
+            fontWeight = FontWeight.SemiBold,
+          )
+          PhIcon(
+            resId = if (showOlderChangelogs) PhosphorIcons.CaretUpRegular else PhosphorIcons.CaretDownRegular,
+            contentDescription = null,
+            tint = SweepColors.InkMuted,
+            size = SweepSize.iconSm,
+          )
+        }
+
+        if (showOlderChangelogs) {
+          Column(verticalArrangement = Arrangement.spacedBy(SweepSpacing.md)) {
+            olderChangelogs.forEach { entry ->
+              Column(verticalArrangement = Arrangement.spacedBy(SweepSpacing.xs)) {
                 Text(
-                  text = "- $line",
-                  color = SweepColors.InkMuted,
-                  fontSize = 12.sp,
-                  lineHeight = 16.sp,
+                  text = "v${entry.version}",
+                  style = SweepText.tabular(size = 12.sp, weight = FontWeight.Bold, color = SweepColors.Ink),
                 )
+                entry.notes.forEach { item ->
+                  ChangelogBulletRow(item = item)
+                }
               }
             }
           }
@@ -287,7 +308,7 @@ fun SettingsScreen(
       }
     }
 
-    // Reset Kept card
+    // Legal Documents card
     Column(
       modifier = Modifier
         .fillMaxWidth()
@@ -295,58 +316,134 @@ fun SettingsScreen(
         .background(SweepColors.Surface)
         .border(1.dp, SweepColors.Border, RoundedCornerShape(SweepRadius.lg))
         .padding(SweepSpacing.lg),
+      verticalArrangement = Arrangement.spacedBy(SweepSpacing.sm),
     ) {
-      OutlinedButton(
-        onClick = { confirmResetKept = true },
-        enabled = canResetKept,
-        border = BorderStroke(
-          1.dp,
-          if (canResetKept) SweepColors.BorderStrong else SweepColors.Border,
-        ),
-        shape = RoundedCornerShape(SweepRadius.md),
-        modifier = Modifier
-          .fillMaxWidth()
-          .height(SweepSize.touchMin),
-      ) {
-        Text(
-          text = "Reset Kept Photos",
-          color = SweepColors.Ink.copy(alpha = if (canResetKept) 1f else 0.36f),
-          fontSize = 14.sp,
-        )
+      Text(
+        text = "Legal",
+        color = SweepColors.InkMuted,
+        fontSize = 12.sp,
+        fontWeight = FontWeight.SemiBold,
+      )
+      LegalDocuments.all.forEach { doc ->
+        Row(
+          modifier = Modifier
+            .fillMaxWidth()
+            .height(SweepSize.compactButton)
+            .clip(RoundedCornerShape(SweepRadius.md))
+            .clickable { openedLegalDoc = doc }
+            .padding(horizontal = SweepSpacing.xs),
+          horizontalArrangement = Arrangement.SpaceBetween,
+          verticalAlignment = Alignment.CenterVertically,
+        ) {
+          Text(
+            text = doc.title,
+            color = SweepColors.Ink,
+            fontSize = 14.sp,
+            fontWeight = FontWeight.Medium,
+          )
+          PhIcon(
+            resId = PhosphorIcons.CaretDownRegular,
+            contentDescription = null,
+            tint = SweepColors.InkMuted,
+            size = SweepSize.iconSm,
+          )
+        }
       }
+    }
+
+    // Footer: App name by Jeysi & All rights reserved
+    Column(
+      modifier = Modifier
+        .fillMaxWidth()
+        .padding(top = SweepSpacing.lg, bottom = SweepSpacing.sm),
+      horizontalAlignment = Alignment.CenterHorizontally,
+      verticalArrangement = Arrangement.spacedBy(SweepSpacing.xs),
+    ) {
+      Text(
+        text = "Sweep by Jeysi",
+        color = SweepColors.Ink,
+        fontSize = 14.sp,
+        fontWeight = FontWeight.SemiBold,
+        textAlign = TextAlign.Center,
+      )
+      Text(
+        text = "© 2026 Jeysi. All rights reserved.",
+        style = SweepText.tabular(size = 12.sp, weight = FontWeight.Normal, color = SweepColors.InkMuted),
+        textAlign = TextAlign.Center,
+      )
     }
   }
 
-  if (confirmResetKept) {
+  openedLegalDoc?.let { doc ->
     AlertDialog(
-      onDismissRequest = { confirmResetKept = false },
+      onDismissRequest = { openedLegalDoc = null },
       shape = RoundedCornerShape(SweepRadius.xl),
       containerColor = SweepColors.SurfaceElevated,
       titleContentColor = SweepColors.Ink,
       textContentColor = SweepColors.InkMuted,
-      title = { Text("Reset kept?", fontSize = 20.sp, fontWeight = FontWeight.Bold) },
-      text = { Text("Move all kept photos back to Swipe. No files are deleted.", fontSize = 14.sp) },
-      confirmButton = {
-        Button(
-          onClick = {
-            confirmResetKept = false
-            onResetKeptHistory()
-          },
-          colors = ButtonDefaults.buttonColors(
-            containerColor = SweepColors.Keep,
-            contentColor = SweepColors.Background,
-          ),
-          shape = RoundedCornerShape(SweepRadius.md),
-          modifier = Modifier.height(SweepSize.compactButton),
+      title = {
+        Text(text = doc.title, fontSize = 20.sp, fontWeight = FontWeight.Bold)
+      },
+      text = {
+        Column(
+          modifier = Modifier
+            .fillMaxWidth()
+            .heightIn(max = 360.dp)
+            .verticalScroll(rememberScrollState()),
+          verticalArrangement = Arrangement.spacedBy(SweepSpacing.md),
         ) {
-          Text("Reset", fontWeight = FontWeight.Bold, fontSize = 14.sp)
+          doc.sections.forEach { (heading, body) ->
+            Column(verticalArrangement = Arrangement.spacedBy(SweepSpacing.xs)) {
+              Text(
+                text = heading,
+                color = SweepColors.Ink,
+                fontSize = 14.sp,
+                fontWeight = FontWeight.SemiBold,
+              )
+              Text(
+                text = body,
+                color = SweepColors.InkMuted,
+                fontSize = 12.sp,
+                lineHeight = 18.sp,
+              )
+            }
+          }
         }
       },
-      dismissButton = {
-        TextButton(onClick = { confirmResetKept = false }) {
-          Text("Cancel", color = SweepColors.Ink, fontSize = 14.sp)
+      confirmButton = {
+        TextButton(onClick = { openedLegalDoc = null }) {
+          Text(text = "Close", color = SweepColors.Ink, fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
         }
       },
+    )
+  }
+}
+
+@Composable
+private fun ChangelogBulletRow(item: ChangelogItem) {
+  val bulletColor = when (item.kind) {
+    ChangelogKind.ADDED -> SweepColors.Keep
+    ChangelogKind.CHANGED -> SweepColors.Accent
+    ChangelogKind.REMOVED -> SweepColors.Delete
+  }
+  Row(
+    modifier = Modifier.fillMaxWidth(),
+    horizontalArrangement = Arrangement.spacedBy(SweepSpacing.sm),
+    verticalAlignment = Alignment.Top,
+  ) {
+    Box(
+      modifier = Modifier
+        .padding(top = 6.dp)
+        .size(6.dp)
+        .clip(CircleShape)
+        .background(bulletColor),
+    )
+    Text(
+      text = item.text,
+      color = SweepColors.InkMuted,
+      fontSize = 12.sp,
+      lineHeight = 17.sp,
+      modifier = Modifier.weight(1f),
     )
   }
 }

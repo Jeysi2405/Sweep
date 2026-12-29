@@ -20,6 +20,7 @@ import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.statusBars
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
@@ -39,6 +40,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import coil.compose.AsyncImage
@@ -58,6 +60,7 @@ import com.jeysi.sweep.ui.theme.SweepText
 fun KeptAlbumsScreen(
   albums: List<KeptAlbum>,
   openedAlbum: KeptAlbum?,
+  topInset: Dp,
   onOpenAlbum: (Long?) -> Unit,
   onRemoveFromKept: (PhotoItem) -> Unit,
   onMoveKeptToBin: (PhotoItem) -> Unit,
@@ -65,15 +68,15 @@ fun KeptAlbumsScreen(
   modifier: Modifier = Modifier,
 ) {
   var previewPhoto by remember { mutableStateOf<PhotoItem?>(null) }
+  val statusBarTop = WindowInsets.statusBars.asPaddingValues().calculateTopPadding()
   val navBarBottom = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
 
   if (openedAlbum != null) {
-    // Full-bleed edge-to-edge grid so photos visibly scroll underneath the literal floating nav bar
     LazyVerticalGrid(
       columns = GridCells.Fixed(3),
       contentPadding = PaddingValues(
         start = SweepSpacing.md,
-        top = SweepSpacing.sm,
+        top = statusBarTop + topInset + SweepSpacing.sm,
         end = SweepSpacing.md,
         bottom = navBarBottom + 104.dp,
       ),
@@ -86,14 +89,14 @@ fun KeptAlbumsScreen(
           modifier = Modifier
             .aspectRatio(1f)
             .clip(RoundedCornerShape(SweepRadius.md))
-            .background(SweepColors.SurfaceElevated)
+            .background(SweepColors.PhotoFrameBg)
             .border(1.dp, SweepColors.Border, RoundedCornerShape(SweepRadius.md))
             .clickable { previewPhoto = photo },
         ) {
           AsyncImage(
             model = photo.contentUriString,
             contentDescription = photo.displayName,
-            contentScale = ContentScale.Crop,
+            contentScale = ContentScale.Fit,
             modifier = Modifier.fillMaxSize(),
           )
           Text(
@@ -114,7 +117,7 @@ fun KeptAlbumsScreen(
       modifier = modifier
         .fillMaxSize()
         .navigationBarsPadding()
-        .padding(bottom = SweepSize.floatingNavClearance)
+        .padding(top = statusBarTop + topInset, bottom = SweepSize.floatingNavClearance)
         .padding(SweepSpacing.xl),
       contentAlignment = Alignment.Center,
     ) {
@@ -162,7 +165,7 @@ fun KeptAlbumsScreen(
       columns = GridCells.Fixed(2),
       contentPadding = PaddingValues(
         start = SweepSpacing.lg,
-        top = SweepSpacing.sm,
+        top = statusBarTop + topInset + SweepSpacing.sm,
         end = SweepSpacing.lg,
         bottom = navBarBottom + 104.dp,
       ),
@@ -184,13 +187,13 @@ fun KeptAlbumsScreen(
             modifier = Modifier
               .fillMaxWidth()
               .aspectRatio(1.1f)
-              .background(SweepColors.SurfaceElevated),
+              .background(SweepColors.PhotoFrameBg),
           ) {
             if (album.coverUriString != null) {
               AsyncImage(
                 model = album.coverUriString,
                 contentDescription = album.name,
-                contentScale = ContentScale.Crop,
+                contentScale = ContentScale.Fit,
                 modifier = Modifier.fillMaxSize(),
               )
             }

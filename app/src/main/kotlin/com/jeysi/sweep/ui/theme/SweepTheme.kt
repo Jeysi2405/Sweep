@@ -54,15 +54,21 @@ object SweepSize {
   val iconSm = 16.dp
   val iconMd = 20.dp
   val iconLg = 24.dp
+  val topBarContentHeight = 56.dp
   val floatingNavBarHeight = 60.dp
   val floatingNavClearance = 88.dp
 }
 
 object SweepColors {
   val Background = Color(0xFF0B0B0D)
+  val PhotoFrameBg = Color(0xFF0F0F13)
   val Surface = Color(0xFF141418)
   val SurfaceFloating = Color(0xFF181820)
   val SurfaceFloatingActive = Color(0xFF282834)
+  val FrostedTopStrong = Color(0xDB121218)
+  val FrostedTopMid = Color(0xB814141C)
+  val FrostedChipBg = Color(0x99242430)
+  val FrostedBorder = Color(0x2EFFFFFF)
   val SurfaceElevated = Color(0xFF1E1E24)
   val SurfacePressed = Color(0xFF282832)
   val Border = Color(0x14FFFFFF)

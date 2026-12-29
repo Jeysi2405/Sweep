@@ -52,7 +52,6 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
-import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
@@ -66,6 +65,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.shadow
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
@@ -288,129 +288,141 @@ private fun SweepApp(
   val hasUpdateAvailable = uiState.updateState is UpdateUiState.Available ||
     uiState.updateState is UpdateUiState.ReadyToInstall
   val canLoadPhotos = uiState.hasStoragePermission || uiState.hasAllFilesAccess
+  val hasBanner = uiState.showUpdateBanner && uiState.updateState is UpdateUiState.Available
+  val effectiveTopInset = SweepSize.topBarContentHeight + if (hasBanner) 44.dp else 0.dp
 
   Box(
     modifier = Modifier
       .fillMaxSize()
       .background(SweepColors.Background),
   ) {
-    Scaffold(
-      containerColor = Color.Transparent,
-      topBar = {
-        SweepTopBar(
-          uiState = uiState,
-          canLoadPhotos = canLoadPhotos,
-          onBackFromAlbum = { viewModel.closeAlbumDetail() },
-          onSelectFolder = { viewModel.selectFolder(it) },
-          onToggleSort = { viewModel.toggleSortOrder() },
-        )
-      },
-    ) { innerPadding ->
-      Column(
-        modifier = Modifier
-          .fillMaxSize()
-          .padding(top = innerPadding.calculateTopPadding()),
-      ) {
-        if (uiState.showUpdateBanner && uiState.updateState is UpdateUiState.Available) {
-          val release = (uiState.updateState as UpdateUiState.Available).release
-          Row(
-            modifier = Modifier
-              .fillMaxWidth()
-              .padding(horizontal = SweepSpacing.lg, vertical = SweepSpacing.xs)
-              .clip(RoundedCornerShape(SweepRadius.md))
-              .background(SweepColors.AccentWash)
-              .border(1.dp, SweepColors.Accent.copy(alpha = 0.45f), RoundedCornerShape(SweepRadius.md))
-              .clickable { viewModel.selectTab(SweepTab.SETTINGS) }
-              .padding(start = SweepSpacing.md, end = SweepSpacing.xs, top = SweepSpacing.xs, bottom = SweepSpacing.xs),
-            horizontalArrangement = Arrangement.SpaceBetween,
-            verticalAlignment = Alignment.CenterVertically,
-          ) {
-            Text(
-              text = "Update ${release.tagName} available",
-              color = SweepColors.Accent,
-              fontSize = 12.sp,
-              fontWeight = FontWeight.SemiBold,
-              modifier = Modifier.weight(1f),
-            )
-            Box(
-              modifier = Modifier
-                .size(32.dp)
-                .clip(CircleShape)
-                .clickable { viewModel.dismissUpdateBanner() },
-              contentAlignment = Alignment.Center,
-            ) {
-              PhIcon(
-                resId = PhosphorIcons.XRegular,
-                contentDescription = "Dismiss",
-                tint = SweepColors.InkMuted,
-                size = SweepSize.iconSm,
-              )
-            }
-          }
-        }
+    // Full-screen content renders edge-to-edge behind the frosted glass top bar & floating nav bar
+    if (!canLoadPhotos) {
+      PermissionGateScreen(
+        needsAllFilesAccess = Build.VERSION.SDK_INT >= Build.VERSION_CODES.R,
+        onGrantAllFilesAccess = onOpenAllFilesSettings,
+        onGrantReadPermission = { launchReadPermissionRequest() },
+        modifier = Modifier.fillMaxSize(),
+      )
+    } else {
+      Crossfade(
+        targetState = uiState.selectedTab,
+        animationSpec = tween(durationMillis = 150),
+        label = "TabTransition",
+        modifier = Modifier.fillMaxSize(),
+      ) { tab ->
+        when (tab) {
+          SweepTab.SWIPE -> SwipeScreen(
+            uiState = uiState,
+            topInset = effectiveTopInset,
+            onSwipeLeftDelete = { viewModel.swipeLeftDelete(it) },
+            onSwipeRightKeep = { viewModel.swipeRightKeep(it) },
+            onUndo = { viewModel.undoLastSwipe() },
+            onSelectFolder = { viewModel.selectFolder(it) },
+            onProbeTopDimensions = { viewModel.probeTopCardDimensionsIfNeeded() },
+            onOpenBin = { viewModel.selectTab(SweepTab.BIN) },
+            onOpenKept = { viewModel.selectTab(SweepTab.KEPT) },
+          )
 
-        if (!canLoadPhotos) {
-          PermissionGateScreen(
-            needsAllFilesAccess = Build.VERSION.SDK_INT >= Build.VERSION_CODES.R,
-            onGrantAllFilesAccess = onOpenAllFilesSettings,
-            onGrantReadPermission = { launchReadPermissionRequest() },
+          SweepTab.KEPT -> KeptAlbumsScreen(
+            albums = uiState.keptAlbums,
+            openedAlbum = uiState.openedAlbum,
+            topInset = effectiveTopInset,
+            onOpenAlbum = { viewModel.openAlbum(it) },
+            onRemoveFromKept = { viewModel.removeFromKept(it) },
+            onMoveKeptToBin = { viewModel.moveKeptToBin(it) },
+            onGoToSwipe = { viewModel.selectTab(SweepTab.SWIPE) },
+          )
+
+          SweepTab.BIN -> RecycleBinScreen(
+            binPhotos = uiState.binPhotos,
+            binTotalBytes = uiState.binTotalBytes,
+            hasAllFilesAccess = uiState.hasAllFilesAccess,
+            isDeleting = uiState.isDeletingBin,
+            deleteProgressCompleted = uiState.deleteProgressCompleted,
+            deleteProgressTotal = uiState.deleteProgressTotal,
+            topInset = effectiveTopInset,
+            onRestorePhoto = { viewModel.restoreFromBin(it) },
+            onRestoreAll = { viewModel.restoreAllFromBin() },
+            onConfirmEmptyBin = { viewModel.emptyBinPermanently() },
+            onEnableAllFilesAccess = onOpenAllFilesSettings,
+            onGoToSwipe = { viewModel.selectTab(SweepTab.SWIPE) },
+          )
+
+          SweepTab.SETTINGS -> SettingsScreen(
+            uiState = uiState,
+            topInset = effectiveTopInset,
+            onCheckForUpdates = { viewModel.checkForUpdates(silent = false) },
+            onDownloadAndInstall = { viewModel.downloadAndInstallUpdate() },
+          )
+        }
+      }
+    }
+
+    // Frosted Glass Top Bar overlaid cleanly across all screens
+    Column(
+      modifier = Modifier
+        .fillMaxWidth()
+        .align(Alignment.TopCenter)
+        .background(
+          Brush.verticalGradient(
+            colors = listOf(
+              SweepColors.FrostedTopStrong,
+              SweepColors.FrostedTopMid,
+              Color(0x6614141C),
+              Color.Transparent,
+            ),
+          ),
+        ),
+    ) {
+      SweepTopBar(
+        uiState = uiState,
+        canLoadPhotos = canLoadPhotos,
+        onBackFromAlbum = { viewModel.closeAlbumDetail() },
+        onSelectFolder = { viewModel.selectFolder(it) },
+        onToggleSort = { viewModel.toggleSortOrder() },
+      )
+
+      if (hasBanner) {
+        val release = (uiState.updateState as UpdateUiState.Available).release
+        Row(
+          modifier = Modifier
+            .fillMaxWidth()
+            .padding(horizontal = SweepSpacing.lg, vertical = SweepSpacing.xs)
+            .clip(RoundedCornerShape(SweepRadius.md))
+            .background(SweepColors.AccentWash)
+            .border(1.dp, SweepColors.Accent.copy(alpha = 0.45f), RoundedCornerShape(SweepRadius.md))
+            .clickable { viewModel.selectTab(SweepTab.SETTINGS) }
+            .padding(start = SweepSpacing.md, end = SweepSpacing.xs, top = SweepSpacing.xs, bottom = SweepSpacing.xs),
+          horizontalArrangement = Arrangement.SpaceBetween,
+          verticalAlignment = Alignment.CenterVertically,
+        ) {
+          Text(
+            text = "Update ${release.tagName} available",
+            color = SweepColors.Accent,
+            fontSize = 12.sp,
+            fontWeight = FontWeight.SemiBold,
             modifier = Modifier.weight(1f),
           )
-        } else {
-          Crossfade(
-            targetState = uiState.selectedTab,
-            animationSpec = tween(durationMillis = 150),
-            label = "TabTransition",
-            modifier = Modifier.weight(1f),
-          ) { tab ->
-            when (tab) {
-              SweepTab.SWIPE -> SwipeScreen(
-                uiState = uiState,
-                onSwipeLeftDelete = { viewModel.swipeLeftDelete(it) },
-                onSwipeRightKeep = { viewModel.swipeRightKeep(it) },
-                onUndo = { viewModel.undoLastSwipe() },
-                onSelectFolder = { viewModel.selectFolder(it) },
-                onProbeTopDimensions = { viewModel.probeTopCardDimensionsIfNeeded() },
-                onOpenBin = { viewModel.selectTab(SweepTab.BIN) },
-                onOpenKept = { viewModel.selectTab(SweepTab.KEPT) },
-              )
-
-              SweepTab.KEPT -> KeptAlbumsScreen(
-                albums = uiState.keptAlbums,
-                openedAlbum = uiState.openedAlbum,
-                onOpenAlbum = { viewModel.openAlbum(it) },
-                onRemoveFromKept = { viewModel.removeFromKept(it) },
-                onMoveKeptToBin = { viewModel.moveKeptToBin(it) },
-                onGoToSwipe = { viewModel.selectTab(SweepTab.SWIPE) },
-              )
-
-              SweepTab.BIN -> RecycleBinScreen(
-                binPhotos = uiState.binPhotos,
-                binTotalBytes = uiState.binTotalBytes,
-                hasAllFilesAccess = uiState.hasAllFilesAccess,
-                isDeleting = uiState.isDeletingBin,
-                deleteProgressCompleted = uiState.deleteProgressCompleted,
-                deleteProgressTotal = uiState.deleteProgressTotal,
-                onRestorePhoto = { viewModel.restoreFromBin(it) },
-                onRestoreAll = { viewModel.restoreAllFromBin() },
-                onConfirmEmptyBin = { viewModel.emptyBinPermanently() },
-                onEnableAllFilesAccess = onOpenAllFilesSettings,
-                onGoToSwipe = { viewModel.selectTab(SweepTab.SWIPE) },
-              )
-
-              SweepTab.SETTINGS -> SettingsScreen(
-                uiState = uiState,
-                onCheckForUpdates = { viewModel.checkForUpdates(silent = false) },
-                onDownloadAndInstall = { viewModel.downloadAndInstallUpdate() },
-                onResetKeptHistory = { viewModel.resetKeptHistory() },
-              )
-            }
+          Box(
+            modifier = Modifier
+              .size(32.dp)
+              .clip(CircleShape)
+              .clickable { viewModel.dismissUpdateBanner() },
+            contentAlignment = Alignment.Center,
+          ) {
+            PhIcon(
+              resId = PhosphorIcons.XRegular,
+              contentDescription = "Dismiss",
+              tint = SweepColors.InkMuted,
+              size = SweepSize.iconSm,
+            )
           }
         }
       }
     }
 
-    // Solid opaque floating pill navigation bar (no background/outline on current-screen indicator)
+    // Solid opaque floating pill navigation bar
     if (canLoadPhotos) {
       FloatingSweepNavBar(
         selectedTab = uiState.selectedTab,
@@ -442,11 +454,10 @@ private fun SweepTopBar(
     modifier = Modifier
       .fillMaxWidth()
       .statusBarsPadding()
+      .height(SweepSize.topBarContentHeight)
       .padding(
         start = if (openedAlbum != null) SweepSpacing.sm else SweepSpacing.lg,
         end = SweepSpacing.lg,
-        top = SweepSpacing.sm,
-        bottom = SweepSpacing.sm,
       ),
     horizontalArrangement = Arrangement.SpaceBetween,
     verticalAlignment = Alignment.CenterVertically,
@@ -460,6 +471,8 @@ private fun SweepTopBar(
           modifier = Modifier
             .size(SweepSize.compactButton)
             .clip(CircleShape)
+            .background(SweepColors.FrostedChipBg)
+            .border(1.dp, SweepColors.FrostedBorder, CircleShape)
             .clickable(onClick = onBackFromAlbum),
           contentAlignment = Alignment.Center,
         ) {
@@ -470,7 +483,7 @@ private fun SweepTopBar(
             size = SweepSize.iconMd,
           )
         }
-        Spacer(modifier = Modifier.width(SweepSpacing.sm))
+        Spacer(modifier = Modifier.width(SweepSpacing.md))
         Column {
           Text(
             text = openedAlbum.name,
@@ -502,7 +515,6 @@ private fun SweepTopBar(
         letterSpacing = (-0.4).sp,
       )
 
-      // Sort (Newest/Largest) first, Folder dropdown menu on the right edge
       if (canLoadPhotos && uiState.selectedTab == SweepTab.SWIPE) {
         val selectedFolder = uiState.availableFolders.firstOrNull {
           it.bucketId == uiState.selectedFolderBucketId
@@ -516,8 +528,8 @@ private fun SweepTopBar(
             modifier = Modifier
               .height(36.dp)
               .clip(RoundedCornerShape(SweepRadius.pill))
-              .background(SweepColors.SurfaceElevated)
-              .border(1.dp, SweepColors.Border, RoundedCornerShape(SweepRadius.pill))
+              .background(SweepColors.FrostedChipBg)
+              .border(1.dp, SweepColors.FrostedBorder, RoundedCornerShape(SweepRadius.pill))
               .clickable {
                 haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
                 onToggleSort()
@@ -547,8 +559,8 @@ private fun SweepTopBar(
                 .widthIn(max = 152.dp)
                 .height(36.dp)
                 .clip(RoundedCornerShape(SweepRadius.pill))
-                .background(SweepColors.SurfaceElevated)
-                .border(1.dp, SweepColors.Border, RoundedCornerShape(SweepRadius.pill))
+                .background(SweepColors.FrostedChipBg)
+                .border(1.dp, SweepColors.FrostedBorder, RoundedCornerShape(SweepRadius.pill))
                 .clickable { folderMenuExpanded = true }
                 .padding(horizontal = SweepSpacing.md),
               verticalAlignment = Alignment.CenterVertically,
