@@ -77,6 +77,13 @@ class SweepViewModelTest {
     vm.restoreFromBin(p2)
     assertEquals(listOf(p2, p3), vm.uiState.value.deckPhotos)
     assertTrue(vm.uiState.value.binPhotos.isEmpty())
+
+    vm.swipeLeftDelete(p2)
+    vm.swipeLeftDelete(p3)
+    assertEquals(2, vm.uiState.value.binPhotos.size)
+    vm.restoreAllFromBin()
+    assertTrue(vm.uiState.value.binPhotos.isEmpty())
+    assertEquals(listOf(p2, p3), vm.uiState.value.deckPhotos)
   }
 
   @Test

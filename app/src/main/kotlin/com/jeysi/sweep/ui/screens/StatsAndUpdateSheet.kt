@@ -1,5 +1,6 @@
 package com.jeysi.sweep.ui.screens
 
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -10,6 +11,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -40,12 +42,14 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.jeysi.sweep.data.model.FormatUtils
 import com.jeysi.sweep.data.model.ReleaseChangelog
+import com.jeysi.sweep.data.model.TypeStat
 import com.jeysi.sweep.ui.SweepUiState
 import com.jeysi.sweep.ui.UpdateUiState
 import com.jeysi.sweep.ui.theme.SweepColors
@@ -66,7 +70,7 @@ fun StatsAndUpdateSheet(
 
   val stats = uiState.lifetimeStats
   val sortedTypes = stats.byType.entries.sortedWith(
-    compareByDescending<Map.Entry<String, com.jeysi.sweep.data.model.TypeStat>> { it.value.count }
+    compareByDescending<Map.Entry<String, TypeStat>> { it.value.count }
       .thenByDescending { it.value.bytes },
   )
   val topType = sortedTypes.firstOrNull()
@@ -81,8 +85,9 @@ fun StatsAndUpdateSheet(
       modifier = Modifier
         .fillMaxWidth()
         .verticalScroll(rememberScrollState())
+        .navigationBarsPadding()
         .padding(horizontal = 16.dp)
-        .padding(bottom = 28.dp),
+        .padding(bottom = 24.dp),
       verticalArrangement = Arrangement.spacedBy(14.dp),
     ) {
       Text(
@@ -91,6 +96,8 @@ fun StatsAndUpdateSheet(
         fontSize = 20.sp,
         fontWeight = FontWeight.Bold,
       )
+
+      SectionLabel("CLEANUP STATS")
 
       // Primary lifetime metrics
       Row(
@@ -113,98 +120,116 @@ fun StatsAndUpdateSheet(
         )
       }
 
-      // Most deleted type
-      Row(
-        modifier = Modifier
-          .fillMaxWidth()
-          .clip(RoundedCornerShape(16.dp))
-          .background(SweepColors.SurfaceElevated)
-          .border(1.dp, SweepColors.Border, RoundedCornerShape(16.dp))
-          .padding(14.dp),
-        horizontalArrangement = Arrangement.SpaceBetween,
-        verticalAlignment = Alignment.CenterVertically,
-      ) {
-        Column {
-          Text(text = "Most Deleted", color = SweepColors.InkMuted, fontSize = 12.sp)
-          Text(
-            text = topType?.key ?: "None",
-            color = SweepColors.Ink,
-            fontSize = 18.sp,
-            fontWeight = FontWeight.Bold,
-          )
-        }
-        Column(horizontalAlignment = Alignment.End) {
-          val pct = if (topType != null && stats.deletedCount > 0) {
-            (topType.value.count * 100) / stats.deletedCount
-          } else {
-            0
-          }
-          Text(
-            text = "$pct%",
-            color = SweepColors.Ink,
-            fontSize = 14.sp,
-            fontWeight = FontWeight.SemiBold,
-            style = TextStyle(fontFeatureSettings = "tnum"),
-          )
-          Text(
-            text = "${topType?.value?.count ?: 0} items",
-            color = SweepColors.InkMuted,
-            fontSize = 11.sp,
-            style = TextStyle(fontFeatureSettings = "tnum"),
-          )
-        }
-      }
-
-      // File type breakdown
-      if (sortedTypes.isNotEmpty()) {
-        Column(
+      if (stats.deletedCount == 0) {
+        Text(
+          text = "Delete photos from your Recycle Bin to see file-type stats here.",
+          color = SweepColors.InkMuted,
+          fontSize = 12.sp,
+          modifier = Modifier
+            .fillMaxWidth()
+            .clip(RoundedCornerShape(14.dp))
+            .background(SweepColors.SurfaceElevated)
+            .border(1.dp, SweepColors.Border, RoundedCornerShape(14.dp))
+            .padding(14.dp),
+        )
+      } else {
+        // Most deleted type
+        Row(
           modifier = Modifier
             .fillMaxWidth()
             .clip(RoundedCornerShape(16.dp))
             .background(SweepColors.SurfaceElevated)
             .border(1.dp, SweepColors.Border, RoundedCornerShape(16.dp))
             .padding(14.dp),
-          verticalArrangement = Arrangement.spacedBy(10.dp),
+          horizontalArrangement = Arrangement.SpaceBetween,
+          verticalAlignment = Alignment.CenterVertically,
         ) {
-          Text(text = "By File Type", color = SweepColors.InkMuted, fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
-          sortedTypes.forEach { (type, typeStat) ->
-            val ratio = if (stats.deletedCount > 0) {
-              (typeStat.count.toFloat() / stats.deletedCount.toFloat()).coerceIn(0.04f, 1f)
+          Column {
+            Text(text = "Most Deleted", color = SweepColors.InkMuted, fontSize = 12.sp)
+            Text(
+              text = topType?.key ?: "None",
+              color = SweepColors.Ink,
+              fontSize = 18.sp,
+              fontWeight = FontWeight.Bold,
+            )
+          }
+          Column(horizontalAlignment = Alignment.End) {
+            val pct = if (topType != null) {
+              (topType.value.count * 100) / stats.deletedCount
             } else {
-              0f
+              0
             }
-            Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-              Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceBetween,
-              ) {
-                Text(text = type, color = SweepColors.Ink, fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
-                Text(
-                  text = "${typeStat.count}  ·  ${FormatUtils.formatSizeMb(typeStat.bytes)}",
-                  color = SweepColors.InkMuted,
-                  fontSize = 12.sp,
-                  style = TextStyle(fontFeatureSettings = "tnum"),
-                )
-              }
-              Box(
-                modifier = Modifier
-                  .fillMaxWidth()
-                  .height(6.dp)
-                  .clip(RoundedCornerShape(999.dp))
-                  .background(SweepColors.SurfacePressed),
-              ) {
+            Text(
+              text = "$pct%",
+              color = SweepColors.Ink,
+              fontSize = 14.sp,
+              fontWeight = FontWeight.SemiBold,
+              style = TextStyle(fontFeatureSettings = "tnum"),
+            )
+            Text(
+              text = "${topType?.value?.count ?: 0} items",
+              color = SweepColors.InkMuted,
+              fontSize = 11.sp,
+              style = TextStyle(fontFeatureSettings = "tnum"),
+            )
+          }
+        }
+
+        // File type breakdown
+        if (sortedTypes.isNotEmpty()) {
+          Column(
+            modifier = Modifier
+              .fillMaxWidth()
+              .clip(RoundedCornerShape(16.dp))
+              .background(SweepColors.SurfaceElevated)
+              .border(1.dp, SweepColors.Border, RoundedCornerShape(16.dp))
+              .padding(14.dp),
+            verticalArrangement = Arrangement.spacedBy(10.dp),
+          ) {
+            Text(
+              text = "By File Type",
+              color = SweepColors.InkMuted,
+              fontSize = 12.sp,
+              fontWeight = FontWeight.SemiBold,
+            )
+            sortedTypes.forEach { (type, typeStat) ->
+              val ratio = (typeStat.count.toFloat() / stats.deletedCount.toFloat()).coerceIn(0.04f, 1f)
+              Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                Row(
+                  modifier = Modifier.fillMaxWidth(),
+                  horizontalArrangement = Arrangement.SpaceBetween,
+                ) {
+                  Text(text = type, color = SweepColors.Ink, fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
+                  Text(
+                    text = "${typeStat.count}  ·  ${FormatUtils.formatSizeMb(typeStat.bytes)}",
+                    color = SweepColors.InkMuted,
+                    fontSize = 12.sp,
+                    style = TextStyle(fontFeatureSettings = "tnum"),
+                  )
+                }
                 Box(
                   modifier = Modifier
-                    .fillMaxWidth(ratio)
+                    .fillMaxWidth()
                     .height(6.dp)
                     .clip(RoundedCornerShape(999.dp))
-                    .background(SweepColors.Delete),
-                )
+                    .background(SweepColors.SurfacePressed),
+                ) {
+                  Box(
+                    modifier = Modifier
+                      .fillMaxWidth(ratio)
+                      .height(6.dp)
+                      .clip(RoundedCornerShape(999.dp))
+                      .background(SweepColors.Delete),
+                  )
+                }
               }
             }
           }
         }
       }
+
+      Spacer(modifier = Modifier.height(2.dp))
+      SectionLabel("APP & UPDATES")
 
       // In-app updater card
       Column(
@@ -230,7 +255,7 @@ fun StatsAndUpdateSheet(
             )
             Spacer(modifier = Modifier.width(8.dp))
             Text(
-              text = "App Update",
+              text = "Sweep",
               color = SweepColors.Ink,
               fontSize = 14.sp,
               fontWeight = FontWeight.SemiBold,
@@ -241,6 +266,10 @@ fun StatsAndUpdateSheet(
             color = SweepColors.InkMuted,
             fontSize = 12.sp,
             style = TextStyle(fontFeatureSettings = "tnum"),
+            modifier = Modifier
+              .clip(RoundedCornerShape(999.dp))
+              .background(SweepColors.SurfacePressed)
+              .padding(horizontal = 9.dp, vertical = 3.dp),
           )
         }
 
@@ -248,6 +277,7 @@ fun StatsAndUpdateSheet(
           UpdateUiState.Idle -> {
             OutlinedButton(
               onClick = onCheckForUpdates,
+              border = BorderStroke(1.dp, SweepColors.BorderStrong),
               shape = RoundedCornerShape(12.dp),
               modifier = Modifier.fillMaxWidth(),
             ) {
@@ -265,7 +295,7 @@ fun StatsAndUpdateSheet(
                 strokeWidth = 2.dp,
                 modifier = Modifier.size(18.dp),
               )
-              Text(text = "Checking GitHub Releases...", color = SweepColors.InkMuted, fontSize = 13.sp)
+              Text(text = "Checking for updates...", color = SweepColors.InkMuted, fontSize = 13.sp)
             }
           }
 
@@ -278,6 +308,7 @@ fun StatsAndUpdateSheet(
             )
             OutlinedButton(
               onClick = onCheckForUpdates,
+              border = BorderStroke(1.dp, SweepColors.BorderStrong),
               shape = RoundedCornerShape(12.dp),
               modifier = Modifier.fillMaxWidth(),
             ) {
@@ -287,7 +318,7 @@ fun StatsAndUpdateSheet(
 
           is UpdateUiState.Available -> {
             Text(
-              text = "Update ${update.release.tagName} is available (${FormatUtils.formatSizeMb(update.release.apkSizeBytes)})",
+              text = "Update ${update.release.tagName} available (${FormatUtils.formatSizeMb(update.release.apkSizeBytes)})",
               color = SweepColors.Accent,
               fontSize = 13.sp,
               fontWeight = FontWeight.SemiBold,
@@ -366,6 +397,7 @@ fun StatsAndUpdateSheet(
             )
             OutlinedButton(
               onClick = onCheckForUpdates,
+              border = BorderStroke(1.dp, SweepColors.BorderStrong),
               shape = RoundedCornerShape(12.dp),
               modifier = Modifier.fillMaxWidth(),
             ) {
@@ -399,7 +431,7 @@ fun StatsAndUpdateSheet(
         }
 
         if (showChangelog) {
-          Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+          Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
             ReleaseChangelog.entries.forEach { entry ->
               Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
                 Text(
@@ -423,26 +455,44 @@ fun StatsAndUpdateSheet(
         }
       }
 
-      // Utility resets
+      // Utility resets with proper disabled contrast
+      val canResetStats = stats.deletedCount > 0
+      val canResetKept = uiState.keptAlbums.isNotEmpty()
       Row(
         modifier = Modifier.fillMaxWidth(),
         horizontalArrangement = Arrangement.spacedBy(10.dp),
       ) {
         OutlinedButton(
           onClick = { confirmResetStats = true },
-          enabled = stats.deletedCount > 0,
+          enabled = canResetStats,
+          border = BorderStroke(
+            1.dp,
+            if (canResetStats) SweepColors.BorderStrong else SweepColors.Border,
+          ),
           shape = RoundedCornerShape(12.dp),
           modifier = Modifier.weight(1f),
         ) {
-          Text(text = "Reset Stats", color = SweepColors.Ink, fontSize = 12.sp)
+          Text(
+            text = "Reset Stats",
+            color = SweepColors.Ink.copy(alpha = if (canResetStats) 1f else 0.36f),
+            fontSize = 12.sp,
+          )
         }
         OutlinedButton(
           onClick = { confirmResetKept = true },
-          enabled = uiState.keptAlbums.isNotEmpty(),
+          enabled = canResetKept,
+          border = BorderStroke(
+            1.dp,
+            if (canResetKept) SweepColors.BorderStrong else SweepColors.Border,
+          ),
           shape = RoundedCornerShape(12.dp),
           modifier = Modifier.weight(1f),
         ) {
-          Text(text = "Reset Kept", color = SweepColors.Ink, fontSize = 12.sp)
+          Text(
+            text = "Reset Kept",
+            color = SweepColors.Ink.copy(alpha = if (canResetKept) 1f else 0.36f),
+            fontSize = 12.sp,
+          )
         }
       }
     }
@@ -510,10 +560,22 @@ fun StatsAndUpdateSheet(
 }
 
 @Composable
+private fun SectionLabel(text: String) {
+  Text(
+    text = text,
+    color = SweepColors.InkMuted,
+    fontSize = 11.sp,
+    fontWeight = FontWeight.SemiBold,
+    letterSpacing = 0.9.sp,
+    modifier = Modifier.padding(horizontal = 2.dp),
+  )
+}
+
+@Composable
 private fun StatCard(
   label: String,
   value: String,
-  valueColor: androidx.compose.ui.graphics.Color,
+  valueColor: Color,
   sublabel: String,
   modifier: Modifier = Modifier,
 ) {

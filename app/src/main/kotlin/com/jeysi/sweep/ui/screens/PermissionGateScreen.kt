@@ -1,19 +1,24 @@
 package com.jeysi.sweep.ui.screens
 
+import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.outlined.FolderOpen
+import androidx.compose.material.icons.outlined.DeleteOutline
+import androidx.compose.material.icons.outlined.Swipe
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Icon
@@ -23,10 +28,14 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.jeysi.sweep.R
 import com.jeysi.sweep.ui.theme.SweepColors
 
 @Composable
@@ -51,28 +60,22 @@ fun PermissionGateScreen(
         .padding(24.dp),
       horizontalAlignment = Alignment.CenterHorizontally,
     ) {
-      Box(
+      Image(
+        painter = painterResource(id = R.drawable.sweep_logo),
+        contentDescription = "Sweep logo",
+        contentScale = ContentScale.Crop,
         modifier = Modifier
-          .size(56.dp)
-          .clip(RoundedCornerShape(16.dp))
-          .background(SweepColors.SurfaceElevated)
-          .border(1.dp, SweepColors.BorderStrong, RoundedCornerShape(16.dp)),
-        contentAlignment = Alignment.Center,
-      ) {
-        Icon(
-          imageVector = Icons.Outlined.FolderOpen,
-          contentDescription = null,
-          tint = SweepColors.Ink,
-          modifier = Modifier.size(28.dp),
-        )
-      }
+          .size(64.dp)
+          .clip(RoundedCornerShape(18.dp))
+          .border(1.dp, SweepColors.BorderStrong, RoundedCornerShape(18.dp)),
+      )
 
       Spacer(modifier = Modifier.height(18.dp))
 
       Text(
-        text = "Storage Access Needed",
+        text = "Allow Photo Access",
         color = SweepColors.Ink,
-        fontSize = 20.sp,
+        fontSize = 21.sp,
         fontWeight = FontWeight.Bold,
         textAlign = TextAlign.Center,
       )
@@ -81,17 +84,38 @@ fun PermissionGateScreen(
 
       Text(
         text = if (needsAllFilesAccess) {
-          "Allow All Files Access so Sweep can load your photos and permanently delete Recycle Bin items straight from storage without extra popups."
+          "Sweep needs All Files Access to load your photos and wipe Recycle Bin items straight from storage with no popups."
         } else {
-          "Allow photo storage access so Sweep can load your images and clean up deleted photos."
+          "Allow storage access so Sweep can load your photos and free up space."
         },
         color = SweepColors.InkMuted,
-        fontSize = 14.sp,
-        lineHeight = 20.sp,
+        fontSize = 13.sp,
+        lineHeight = 19.sp,
         textAlign = TextAlign.Center,
       )
 
-      Spacer(modifier = Modifier.height(24.dp))
+      Spacer(modifier = Modifier.height(18.dp))
+
+      Column(
+        modifier = Modifier
+          .fillMaxWidth()
+          .clip(RoundedCornerShape(16.dp))
+          .background(SweepColors.SurfaceElevated)
+          .border(1.dp, SweepColors.Border, RoundedCornerShape(16.dp))
+          .padding(14.dp),
+        verticalArrangement = Arrangement.spacedBy(10.dp),
+      ) {
+        OnboardingRow(
+          icon = Icons.Outlined.Swipe,
+          text = "Swipe left to bin, swipe right to keep",
+        )
+        OnboardingRow(
+          icon = Icons.Outlined.DeleteOutline,
+          text = "Empty Bin to permanently delete files",
+        )
+      }
+
+      Spacer(modifier = Modifier.height(22.dp))
 
       Column(
         modifier = Modifier.fillMaxWidth(),
@@ -109,7 +133,7 @@ fun PermissionGateScreen(
             .height(52.dp),
         ) {
           Text(
-            text = if (needsAllFilesAccess) "Open All Files Access" else "Allow Storage Access",
+            text = if (needsAllFilesAccess) "Allow All Files Access" else "Allow Storage Access",
             fontWeight = FontWeight.Bold,
             fontSize = 14.sp,
           )
@@ -118,6 +142,7 @@ fun PermissionGateScreen(
         if (needsAllFilesAccess) {
           OutlinedButton(
             onClick = onGrantReadPermission,
+            border = BorderStroke(1.dp, SweepColors.BorderStrong),
             shape = RoundedCornerShape(16.dp),
             modifier = Modifier
               .fillMaxWidth()
@@ -133,5 +158,27 @@ fun PermissionGateScreen(
         }
       }
     }
+  }
+}
+
+@Composable
+private fun OnboardingRow(
+  icon: ImageVector,
+  text: String,
+) {
+  Row(verticalAlignment = Alignment.CenterVertically) {
+    Icon(
+      imageVector = icon,
+      contentDescription = null,
+      tint = SweepColors.Ink,
+      modifier = Modifier.size(18.dp),
+    )
+    Spacer(modifier = Modifier.width(10.dp))
+    Text(
+      text = text,
+      color = SweepColors.Ink,
+      fontSize = 13.sp,
+      fontWeight = FontWeight.Medium,
+    )
   }
 }

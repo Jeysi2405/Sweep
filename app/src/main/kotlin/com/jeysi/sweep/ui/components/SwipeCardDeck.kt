@@ -7,13 +7,16 @@ import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.gestures.detectDragGestures
+import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -34,6 +37,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.input.pointer.util.VelocityTracker
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalHapticFeedback
@@ -50,23 +54,32 @@ import kotlin.math.abs
 import kotlin.math.min
 import kotlinx.coroutines.launch
 
+enum class SwipeDirection {
+  LEFT_DELETE,
+  RIGHT_KEEP,
+}
+
 @Composable
 fun SwipeCardDeck(
   photos: List<PhotoItem>,
   onSwipeLeftDelete: (PhotoItem) -> Unit,
   onSwipeRightKeep: (PhotoItem) -> Unit,
   onTopCardNeedsDimensions: () -> Unit,
+  onCardTap: (PhotoItem) -> Unit = {},
+  programmaticAction: Pair<Int, SwipeDirection>? = null,
   modifier: Modifier = Modifier,
 ) {
   val density = LocalDensity.current
   val haptics = LocalHapticFeedback.current
   val scope = rememberCoroutineScope()
-  val swipeThresholdPx = with(density) { 108.dp.toPx() }
+  val swipeThresholdPx = with(density) { 104.dp.toPx() }
+  val flickMinDistancePx = with(density) { 36.dp.toPx() }
   val exitDistancePx = with(density) { 520.dp.toPx() }
 
   val topPhoto = photos.firstOrNull()
   val latestOnDelete by rememberUpdatedState(onSwipeLeftDelete)
   val latestOnKeep by rememberUpdatedState(onSwipeRightKeep)
+  val latestOnTap by rememberUpdatedState(onCardTap)
 
   LaunchedEffect(topPhoto?.id) {
     if (topPhoto != null && (topPhoto.width <= 0 || topPhoto.height <= 0)) {
@@ -78,6 +91,25 @@ fun SwipeCardDeck(
   val offsetY = remember(topPhoto?.id) { Animatable(0f) }
   var crossedThreshold by remember(topPhoto?.id) { mutableStateOf(false) }
   var isCommitting by remember(topPhoto?.id) { mutableStateOf(false) }
+
+  // Animate card smoothly when bottom Delete / Keep buttons are tapped
+  LaunchedEffect(programmaticAction?.first) {
+    val action = programmaticAction ?: return@LaunchedEffect
+    val currentTop = topPhoto ?: return@LaunchedEffect
+    if (isCommitting) return@LaunchedEffect
+    isCommitting = true
+    when (action.second) {
+      SwipeDirection.LEFT_DELETE -> {
+        offsetX.animateTo(-exitDistancePx, tween(durationMillis = 220))
+        latestOnDelete(currentTop)
+      }
+
+      SwipeDirection.RIGHT_KEEP -> {
+        offsetX.animateTo(exitDistancePx, tween(durationMillis = 220))
+        latestOnKeep(currentTop)
+      }
+    }
+  }
 
   val dragProgress = (abs(offsetX.value) / swipeThresholdPx).coerceIn(0f, 1f)
 
@@ -118,71 +150,87 @@ fun SwipeCardDeck(
           }
           .then(
             if (isTop) {
-              Modifier.pointerInput(item.id) {
-                detectDragGestures(
-                  onDragStart = {
-                    crossedThreshold = false
-                  },
-                  onDrag = { change, dragAmount ->
-                    if (isCommitting) return@detectDragGestures
-                    change.consume()
-                    val newX = offsetX.value + dragAmount.x
-                    val newY = offsetY.value + dragAmount.y * 0.2f
-                    scope.launch {
-                      offsetX.snapTo(newX)
-                      offsetY.snapTo(newY)
-                    }
-                    val nowCrossed = abs(newX) >= swipeThresholdPx
-                    if (nowCrossed && !crossedThreshold) {
-                      crossedThreshold = true
-                      haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
-                    } else if (!nowCrossed && crossedThreshold) {
+              Modifier
+                .pointerInput(item.id) {
+                  detectTapGestures(
+                    onTap = {
+                      if (!isCommitting && abs(offsetX.value) < 6f) {
+                        latestOnTap(item)
+                      }
+                    },
+                  )
+                }
+                .pointerInput(item.id) {
+                  val velocityTracker = VelocityTracker()
+                  detectDragGestures(
+                    onDragStart = {
                       crossedThreshold = false
-                    }
-                  },
-                  onDragCancel = {
-                    if (isCommitting) return@detectDragGestures
-                    scope.launch {
-                      offsetX.animateTo(0f, spring(stiffness = Spring.StiffnessMediumLow, dampingRatio = 0.72f))
-                    }
-                    scope.launch {
-                      offsetY.animateTo(0f, spring(stiffness = Spring.StiffnessMediumLow, dampingRatio = 0.72f))
-                    }
-                  },
-                  onDragEnd = {
-                    if (isCommitting) return@detectDragGestures
-                    val x = offsetX.value
-                    when {
-                      x <= -swipeThresholdPx -> {
-                        isCommitting = true
-                        haptics.performHapticFeedback(HapticFeedbackType.LongPress)
-                        scope.launch {
-                          offsetX.animateTo(-exitDistancePx, tween(durationMillis = 220))
-                          latestOnDelete(item)
-                        }
+                      velocityTracker.resetTracking()
+                    },
+                    onDrag = { change, dragAmount ->
+                      if (isCommitting) return@detectDragGestures
+                      change.consume()
+                      velocityTracker.addPosition(change.uptimeMillis, change.position)
+                      val newX = offsetX.value + dragAmount.x
+                      val newY = offsetY.value + dragAmount.y * 0.18f
+                      scope.launch {
+                        offsetX.snapTo(newX)
+                        offsetY.snapTo(newY)
                       }
+                      val nowCrossed = abs(newX) >= swipeThresholdPx
+                      if (nowCrossed && !crossedThreshold) {
+                        crossedThreshold = true
+                        haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                      } else if (!nowCrossed && crossedThreshold) {
+                        crossedThreshold = false
+                      }
+                    },
+                    onDragCancel = {
+                      if (isCommitting) return@detectDragGestures
+                      scope.launch {
+                        offsetX.animateTo(0f, spring(stiffness = Spring.StiffnessMediumLow, dampingRatio = 0.72f))
+                      }
+                      scope.launch {
+                        offsetY.animateTo(0f, spring(stiffness = Spring.StiffnessMediumLow, dampingRatio = 0.72f))
+                      }
+                    },
+                    onDragEnd = {
+                      if (isCommitting) return@detectDragGestures
+                      val x = offsetX.value
+                      val vx = velocityTracker.calculateVelocity().x
+                      val isLeftCommit = x <= -swipeThresholdPx || (x <= -flickMinDistancePx && vx <= -650f)
+                      val isRightCommit = x >= swipeThresholdPx || (x >= flickMinDistancePx && vx >= 650f)
+                      when {
+                        isLeftCommit -> {
+                          isCommitting = true
+                          haptics.performHapticFeedback(HapticFeedbackType.LongPress)
+                          scope.launch {
+                            offsetX.animateTo(-exitDistancePx, tween(durationMillis = 200))
+                            latestOnDelete(item)
+                          }
+                        }
 
-                      x >= swipeThresholdPx -> {
-                        isCommitting = true
-                        haptics.performHapticFeedback(HapticFeedbackType.LongPress)
-                        scope.launch {
-                          offsetX.animateTo(exitDistancePx, tween(durationMillis = 220))
-                          latestOnKeep(item)
+                        isRightCommit -> {
+                          isCommitting = true
+                          haptics.performHapticFeedback(HapticFeedbackType.LongPress)
+                          scope.launch {
+                            offsetX.animateTo(exitDistancePx, tween(durationMillis = 200))
+                            latestOnKeep(item)
+                          }
                         }
-                      }
 
-                      else -> {
-                        scope.launch {
-                          offsetX.animateTo(0f, spring(stiffness = Spring.StiffnessMediumLow, dampingRatio = 0.72f))
-                        }
-                        scope.launch {
-                          offsetY.animateTo(0f, spring(stiffness = Spring.StiffnessMediumLow, dampingRatio = 0.72f))
+                        else -> {
+                          scope.launch {
+                            offsetX.animateTo(0f, spring(stiffness = Spring.StiffnessMediumLow, dampingRatio = 0.72f))
+                          }
+                          scope.launch {
+                            offsetY.animateTo(0f, spring(stiffness = Spring.StiffnessMediumLow, dampingRatio = 0.72f))
+                          }
                         }
                       }
-                    }
-                  },
-                )
-              }
+                    },
+                  )
+                }
             } else {
               Modifier
             },
@@ -231,6 +279,22 @@ private fun PhotoDeckCard(
       modifier = Modifier.fillMaxSize(),
     )
 
+    // Subtle top scrim so resolution & MB pills stay readable on bright photos
+    Box(
+      modifier = Modifier
+        .fillMaxWidth()
+        .height(76.dp)
+        .align(Alignment.TopCenter)
+        .background(
+          Brush.verticalGradient(
+            colors = listOf(
+              SweepColors.Background.copy(alpha = 0.52f),
+              Color.Transparent,
+            ),
+          ),
+        ),
+    )
+
     if (deleteAlpha > 0f) {
       Box(
         modifier = Modifier
@@ -238,7 +302,7 @@ private fun PhotoDeckCard(
           .background(
             Brush.horizontalGradient(
               colors = listOf(
-                SweepColors.Delete.copy(alpha = 0.34f * deleteAlpha),
+                SweepColors.Delete.copy(alpha = 0.36f * deleteAlpha),
                 Color.Transparent,
               ),
             ),
@@ -254,7 +318,7 @@ private fun PhotoDeckCard(
             Brush.horizontalGradient(
               colors = listOf(
                 Color.Transparent,
-                SweepColors.Keep.copy(alpha = 0.34f * keepAlpha),
+                SweepColors.Keep.copy(alpha = 0.36f * keepAlpha),
               ),
             ),
           ),
@@ -281,7 +345,7 @@ private fun PhotoDeckCard(
         color = SweepColors.Delete,
         modifier = Modifier
           .align(Alignment.TopStart)
-          .padding(start = 18.dp, top = 62.dp)
+          .padding(start = 16.dp, top = 58.dp)
           .alpha(deleteAlpha),
       )
     }
@@ -292,7 +356,7 @@ private fun PhotoDeckCard(
         color = SweepColors.Keep,
         modifier = Modifier
           .align(Alignment.TopEnd)
-          .padding(end = 18.dp, top = 62.dp)
+          .padding(end = 16.dp, top = 58.dp)
           .alpha(keepAlpha),
       )
     }
@@ -336,14 +400,20 @@ private fun PhotoDeckCard(
             overflow = TextOverflow.Ellipsis,
           )
         }
-        MetadataPill(text = photo.bucketName)
+        MetadataPill(
+          text = photo.bucketName,
+          modifier = Modifier.widthIn(max = 124.dp),
+        )
       }
     }
   }
 }
 
 @Composable
-private fun MetadataPill(text: String) {
+private fun MetadataPill(
+  text: String,
+  modifier: Modifier = Modifier,
+) {
   Text(
     text = text,
     color = SweepColors.Ink,
@@ -352,7 +422,7 @@ private fun MetadataPill(text: String) {
     style = TextStyle(fontFeatureSettings = "tnum"),
     maxLines = 1,
     overflow = TextOverflow.Ellipsis,
-    modifier = Modifier
+    modifier = modifier
       .clip(RoundedCornerShape(999.dp))
       .background(SweepColors.PillDark)
       .border(1.dp, SweepColors.BorderStrong, RoundedCornerShape(999.dp))

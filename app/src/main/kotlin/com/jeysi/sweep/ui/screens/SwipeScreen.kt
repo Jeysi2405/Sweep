@@ -1,5 +1,6 @@
 package com.jeysi.sweep.ui.screens
 
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -11,14 +12,18 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.Check
+import androidx.compose.material.icons.outlined.CheckCircle
 import androidx.compose.material.icons.outlined.Close
 import androidx.compose.material.icons.outlined.KeyboardArrowDown
 import androidx.compose.material.icons.outlined.Replay
@@ -34,6 +39,7 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
@@ -42,6 +48,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.text.TextStyle
@@ -52,9 +59,10 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.jeysi.sweep.data.model.FolderFilter
 import com.jeysi.sweep.data.model.PhotoItem
-import com.jeysi.sweep.data.model.SortOrder
 import com.jeysi.sweep.ui.SweepUiState
+import com.jeysi.sweep.ui.components.PhotoPreviewDialog
 import com.jeysi.sweep.ui.components.SwipeCardDeck
+import com.jeysi.sweep.ui.components.SwipeDirection
 import com.jeysi.sweep.ui.theme.SweepColors
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -73,6 +81,9 @@ fun SwipeScreen(
 ) {
   val haptics = LocalHapticFeedback.current
   var showFolderSheet by remember { mutableStateOf(false) }
+  var previewPhoto by remember { mutableStateOf<PhotoItem?>(null) }
+  var actionCounter by remember { mutableIntStateOf(0) }
+  var programmaticAction by remember { mutableStateOf<Pair<Int, SwipeDirection>?>(null) }
 
   val selectedFolder = uiState.availableFolders.firstOrNull {
     it.bucketId == uiState.selectedFolderBucketId
@@ -87,17 +98,18 @@ fun SwipeScreen(
     Row(
       modifier = Modifier
         .fillMaxWidth()
-        .padding(top = 4.dp, bottom = 10.dp),
+        .padding(top = 2.dp, bottom = 10.dp),
       horizontalArrangement = Arrangement.SpaceBetween,
       verticalAlignment = Alignment.CenterVertically,
     ) {
       Row(
         modifier = Modifier
+          .weight(1f, fill = false)
           .clip(RoundedCornerShape(999.dp))
           .background(SweepColors.SurfaceElevated)
           .border(1.dp, SweepColors.Border, RoundedCornerShape(999.dp))
           .clickable { showFolderSheet = true }
-          .padding(horizontal = 12.dp, vertical = 7.dp),
+          .padding(horizontal = 13.dp, vertical = 8.dp),
         verticalAlignment = Alignment.CenterVertically,
       ) {
         Text(
@@ -107,13 +119,15 @@ fun SwipeScreen(
           fontWeight = FontWeight.SemiBold,
           maxLines = 1,
           overflow = TextOverflow.Ellipsis,
+          modifier = Modifier.weight(1f, fill = false),
         )
-        Spacer(modifier = Modifier.width(4.dp))
+        Spacer(modifier = Modifier.width(5.dp))
         Text(
-          text = "(${selectedFolder.remainingCount})",
+          text = "${selectedFolder.remainingCount}",
           color = SweepColors.InkMuted,
           fontSize = 12.sp,
           style = TextStyle(fontFeatureSettings = "tnum"),
+          maxLines = 1,
         )
         Spacer(modifier = Modifier.width(2.dp))
         Icon(
@@ -124,13 +138,18 @@ fun SwipeScreen(
         )
       }
 
+      Spacer(modifier = Modifier.width(10.dp))
+
       Row(
         modifier = Modifier
           .clip(RoundedCornerShape(999.dp))
           .background(SweepColors.SurfaceElevated)
           .border(1.dp, SweepColors.Border, RoundedCornerShape(999.dp))
-          .clickable { onToggleSort() }
-          .padding(horizontal = 12.dp, vertical = 7.dp),
+          .clickable {
+            haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+            onToggleSort()
+          }
+          .padding(horizontal = 13.dp, vertical = 8.dp),
         verticalAlignment = Alignment.CenterVertically,
       ) {
         Icon(
@@ -145,6 +164,7 @@ fun SwipeScreen(
           color = SweepColors.Ink,
           fontSize = 12.sp,
           fontWeight = FontWeight.SemiBold,
+          maxLines = 1,
         )
       }
     }
@@ -175,8 +195,12 @@ fun SwipeScreen(
 
         uiState.deckPhotos.isEmpty() -> {
           AllCaughtUpCard(
+            isFilteredFolder = uiState.selectedFolderBucketId != null,
             binCount = uiState.binPhotos.size,
             keptCount = uiState.keptAlbums.firstOrNull { it.bucketId == null }?.photos?.size ?: 0,
+            canUndo = uiState.canUndo,
+            onShowAllPhotos = { onSelectFolder(null) },
+            onUndo = onUndo,
             onOpenBin = onOpenBin,
             onOpenKept = onOpenKept,
           )
@@ -188,35 +212,91 @@ fun SwipeScreen(
             onSwipeLeftDelete = onSwipeLeftDelete,
             onSwipeRightKeep = onSwipeRightKeep,
             onTopCardNeedsDimensions = onProbeTopDimensions,
+            onCardTap = { previewPhoto = it },
+            programmaticAction = programmaticAction,
             modifier = Modifier.fillMaxSize(),
           )
         }
       }
     }
 
-    // Hint text
+    // Only show swipe hint and bottom action pills when cards are present
     if (uiState.deckPhotos.isNotEmpty()) {
       Text(
-        text = "Swipe left to delete  ·  Swipe right to keep",
+        text = "Swipe left to delete  ·  Tap to inspect  ·  Swipe right to keep",
         color = SweepColors.InkMuted,
         fontSize = 11.sp,
         textAlign = TextAlign.Center,
         modifier = Modifier
           .fillMaxWidth()
-          .padding(top = 10.dp, bottom = 6.dp),
+          .padding(top = 10.dp, bottom = 8.dp),
       )
-    } else {
-      Spacer(modifier = Modifier.height(10.dp))
-    }
 
-    // Thumb action bar
-    val topPhoto = uiState.deckPhotos.firstOrNull()
-    Row(
-      modifier = Modifier
-        .fillMaxWidth()
-        .padding(bottom = 12.dp),
-      horizontalArrangement = Arrangement.spacedBy(10.dp),
-      verticalAlignment = Alignment.CenterVertically,
+      val topPhoto = uiState.deckPhotos.firstOrNull()
+      Row(
+        modifier = Modifier
+          .fillMaxWidth()
+          .padding(bottom = 12.dp),
+        horizontalArrangement = Arrangement.spacedBy(10.dp),
+        verticalAlignment = Alignment.CenterVertically,
+      ) {
+        ActionPillButton(
+          label = "Delete",
+          icon = Icons.Outlined.Close,
+          tint = SweepColors.Delete,
+          background = SweepColors.DeleteWash,
+          borderColor = SweepColors.DeleteBorder,
+          enabled = topPhoto != null,
+          onClick = {
+            if (topPhoto != null) {
+              haptics.performHapticFeedback(HapticFeedbackType.LongPress)
+              actionCounter++
+              programmaticAction = actionCounter to SwipeDirection.LEFT_DELETE
+            }
+          },
+          modifier = Modifier.weight(1.1f),
+        )
+
+        ActionPillButton(
+          label = "Undo",
+          icon = Icons.Outlined.Replay,
+          tint = SweepColors.Ink,
+          background = SweepColors.SurfaceElevated,
+          borderColor = SweepColors.Border,
+          enabled = uiState.canUndo,
+          onClick = {
+            haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+            onUndo()
+          },
+          modifier = Modifier.weight(0.88f),
+        )
+
+        ActionPillButton(
+          label = "Keep",
+          icon = Icons.Outlined.Check,
+          tint = SweepColors.Keep,
+          background = SweepColors.KeepWash,
+          borderColor = SweepColors.KeepBorder,
+          enabled = topPhoto != null,
+          onClick = {
+            if (topPhoto != null) {
+              haptics.performHapticFeedback(HapticFeedbackType.LongPress)
+              actionCounter++
+              programmaticAction = actionCounter to SwipeDirection.RIGHT_KEEP
+            }
+          },
+          modifier = Modifier.weight(1.1f),
+        )
+      }
+    } else {
+      Spacer(modifier = Modifier.height(12.dp))
+    }
+  }
+
+  previewPhoto?.let { photo ->
+    PhotoPreviewDialog(
+      photo = photo,
+      onDismiss = { previewPhoto = null },
     ) {
       ActionPillButton(
         label = "Delete",
@@ -224,44 +304,27 @@ fun SwipeScreen(
         tint = SweepColors.Delete,
         background = SweepColors.DeleteWash,
         borderColor = SweepColors.DeleteBorder,
-        enabled = topPhoto != null,
+        enabled = true,
         onClick = {
-          topPhoto?.let {
-            haptics.performHapticFeedback(HapticFeedbackType.LongPress)
-            onSwipeLeftDelete(it)
-          }
+          haptics.performHapticFeedback(HapticFeedbackType.LongPress)
+          previewPhoto = null
+          onSwipeLeftDelete(photo)
         },
-        modifier = Modifier.weight(1.1f),
+        modifier = Modifier.weight(1f),
       )
-
-      ActionPillButton(
-        label = "Undo",
-        icon = Icons.Outlined.Replay,
-        tint = SweepColors.Ink,
-        background = SweepColors.SurfaceElevated,
-        borderColor = SweepColors.Border,
-        enabled = uiState.canUndo,
-        onClick = {
-          haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
-          onUndo()
-        },
-        modifier = Modifier.weight(0.88f),
-      )
-
       ActionPillButton(
         label = "Keep",
         icon = Icons.Outlined.Check,
         tint = SweepColors.Keep,
         background = SweepColors.KeepWash,
         borderColor = SweepColors.KeepBorder,
-        enabled = topPhoto != null,
+        enabled = true,
         onClick = {
-          topPhoto?.let {
-            haptics.performHapticFeedback(HapticFeedbackType.LongPress)
-            onSwipeRightKeep(it)
-          }
+          haptics.performHapticFeedback(HapticFeedbackType.LongPress)
+          previewPhoto = null
+          onSwipeRightKeep(photo)
         },
-        modifier = Modifier.weight(1.1f),
+        modifier = Modifier.weight(1f),
       )
     }
   }
@@ -276,8 +339,9 @@ fun SwipeScreen(
       Column(
         modifier = Modifier
           .fillMaxWidth()
+          .navigationBarsPadding()
           .padding(horizontal = 16.dp)
-          .padding(bottom = 24.dp),
+          .padding(bottom = 20.dp),
       ) {
         Text(
           text = "Filter by Folder",
@@ -287,7 +351,9 @@ fun SwipeScreen(
           modifier = Modifier.padding(horizontal = 4.dp, vertical = 8.dp),
         )
         LazyColumn(
-          modifier = Modifier.fillMaxWidth(),
+          modifier = Modifier
+            .fillMaxWidth()
+            .heightIn(max = 420.dp),
           verticalArrangement = Arrangement.spacedBy(8.dp),
         ) {
           items(uiState.availableFolders, key = { it.bucketId ?: Long.MIN_VALUE }) { folder ->
@@ -299,7 +365,7 @@ fun SwipeScreen(
                 .background(if (isSelected) SweepColors.SurfacePressed else SweepColors.SurfaceElevated)
                 .border(
                   1.dp,
-                  if (isSelected) SweepColors.BorderStrong else SweepColors.Border,
+                  if (isSelected) SweepColors.KeepBorder else SweepColors.Border,
                   RoundedCornerShape(14.dp),
                 )
                 .clickable {
@@ -310,14 +376,28 @@ fun SwipeScreen(
               horizontalArrangement = Arrangement.SpaceBetween,
               verticalAlignment = Alignment.CenterVertically,
             ) {
-              Text(
-                text = folder.name,
-                color = SweepColors.Ink,
-                fontSize = 14.sp,
-                fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-              )
+              Row(
+                verticalAlignment = Alignment.CenterVertically,
+                modifier = Modifier.weight(1f).padding(end = 10.dp),
+              ) {
+                if (isSelected) {
+                  Icon(
+                    imageVector = Icons.Outlined.Check,
+                    contentDescription = null,
+                    tint = SweepColors.Keep,
+                    modifier = Modifier.size(16.dp),
+                  )
+                  Spacer(modifier = Modifier.width(8.dp))
+                }
+                Text(
+                  text = folder.name,
+                  color = SweepColors.Ink,
+                  fontSize = 14.sp,
+                  fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium,
+                  maxLines = 1,
+                  overflow = TextOverflow.Ellipsis,
+                )
+              }
               Text(
                 text = "${folder.remainingCount} left",
                 color = if (isSelected) SweepColors.Keep else SweepColors.InkMuted,
@@ -335,7 +415,7 @@ fun SwipeScreen(
 @Composable
 private fun ActionPillButton(
   label: String,
-  icon: androidx.compose.ui.graphics.vector.ImageVector,
+  icon: ImageVector,
   tint: Color,
   background: Color,
   borderColor: Color,
@@ -374,8 +454,12 @@ private fun ActionPillButton(
 
 @Composable
 private fun AllCaughtUpCard(
+  isFilteredFolder: Boolean,
   binCount: Int,
   keptCount: Int,
+  canUndo: Boolean,
+  onShowAllPhotos: () -> Unit,
+  onUndo: () -> Unit,
   onOpenBin: () -> Unit,
   onOpenKept: () -> Unit,
 ) {
@@ -388,15 +472,37 @@ private fun AllCaughtUpCard(
       .padding(24.dp),
     horizontalAlignment = Alignment.CenterHorizontally,
   ) {
+    Box(
+      modifier = Modifier
+        .size(48.dp)
+        .clip(CircleShape)
+        .background(SweepColors.KeepWash)
+        .border(1.dp, SweepColors.KeepBorder, CircleShape),
+      contentAlignment = Alignment.Center,
+    ) {
+      Icon(
+        imageVector = Icons.Outlined.CheckCircle,
+        contentDescription = null,
+        tint = SweepColors.Keep,
+        modifier = Modifier.size(26.dp),
+      )
+    }
+
+    Spacer(modifier = Modifier.height(14.dp))
+
     Text(
       text = "All Caught Up",
       color = SweepColors.Ink,
-      fontSize = 22.sp,
+      fontSize = 21.sp,
       fontWeight = FontWeight.Bold,
     )
     Spacer(modifier = Modifier.height(6.dp))
     Text(
-      text = "No unreviewed photos in this folder.",
+      text = if (isFilteredFolder) {
+        "You finished every photo in this folder."
+      } else {
+        "No more unreviewed photos on your device."
+      },
       color = SweepColors.InkMuted,
       fontSize = 13.sp,
       textAlign = TextAlign.Center,
@@ -448,33 +554,74 @@ private fun AllCaughtUpCard(
 
     Spacer(modifier = Modifier.height(18.dp))
 
-    if (binCount > 0) {
-      Button(
-        onClick = onOpenBin,
-        colors = ButtonDefaults.buttonColors(
-          containerColor = SweepColors.DeleteWash,
-          contentColor = SweepColors.Delete,
-        ),
-        shape = RoundedCornerShape(14.dp),
-        modifier = Modifier
-          .fillMaxWidth()
-          .height(48.dp)
-          .border(1.dp, SweepColors.DeleteBorder, RoundedCornerShape(14.dp)),
-      ) {
-        Text(text = "Review Bin ($binCount)", fontWeight = FontWeight.Bold, fontSize = 13.sp)
+    Column(
+      modifier = Modifier.fillMaxWidth(),
+      verticalArrangement = Arrangement.spacedBy(8.dp),
+    ) {
+      if (isFilteredFolder) {
+        Button(
+          onClick = onShowAllPhotos,
+          colors = ButtonDefaults.buttonColors(
+            containerColor = SweepColors.Ink,
+            contentColor = SweepColors.Background,
+          ),
+          shape = RoundedCornerShape(14.dp),
+          modifier = Modifier
+            .fillMaxWidth()
+            .height(48.dp),
+        ) {
+          Text(text = "Show All Photos", fontWeight = FontWeight.Bold, fontSize = 13.sp)
+        }
       }
-      Spacer(modifier = Modifier.height(8.dp))
-    }
 
-    if (keptCount > 0) {
-      OutlinedButton(
-        onClick = onOpenKept,
-        shape = RoundedCornerShape(14.dp),
-        modifier = Modifier
-          .fillMaxWidth()
-          .height(48.dp),
-      ) {
-        Text(text = "Browse Kept Albums", color = SweepColors.Ink, fontSize = 13.sp)
+      if (binCount > 0) {
+        Button(
+          onClick = onOpenBin,
+          colors = ButtonDefaults.buttonColors(
+            containerColor = SweepColors.DeleteWash,
+            contentColor = SweepColors.Delete,
+          ),
+          shape = RoundedCornerShape(14.dp),
+          modifier = Modifier
+            .fillMaxWidth()
+            .height(48.dp)
+            .border(1.dp, SweepColors.DeleteBorder, RoundedCornerShape(14.dp)),
+        ) {
+          Text(text = "Review Bin ($binCount)", fontWeight = FontWeight.Bold, fontSize = 13.sp)
+        }
+      }
+
+      if (keptCount > 0) {
+        OutlinedButton(
+          onClick = onOpenKept,
+          border = BorderStroke(1.dp, SweepColors.BorderStrong),
+          shape = RoundedCornerShape(14.dp),
+          modifier = Modifier
+            .fillMaxWidth()
+            .height(48.dp),
+        ) {
+          Text(text = "Browse Kept Albums", color = SweepColors.Ink, fontSize = 13.sp)
+        }
+      }
+
+      if (canUndo) {
+        OutlinedButton(
+          onClick = onUndo,
+          border = BorderStroke(1.dp, SweepColors.Border),
+          shape = RoundedCornerShape(14.dp),
+          modifier = Modifier
+            .fillMaxWidth()
+            .height(46.dp),
+        ) {
+          Icon(
+            imageVector = Icons.Outlined.Replay,
+            contentDescription = null,
+            tint = SweepColors.InkMuted,
+            modifier = Modifier.size(16.dp),
+          )
+          Spacer(modifier = Modifier.width(6.dp))
+          Text(text = "Undo Last Swipe", color = SweepColors.InkMuted, fontSize = 13.sp)
+        }
       }
     }
   }

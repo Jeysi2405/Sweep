@@ -8,6 +8,17 @@ data class ReleaseLogEntry(
 object ReleaseChangelog {
   val entries: List<ReleaseLogEntry> = listOf(
     ReleaseLogEntry(
+      version = "1.0.7",
+      notes = listOf(
+        "Redesigned app icon with frosted Swipe Stack dark cards and emerald glow",
+        "Animated Delete and Keep buttons so cards slide out smoothly on tap",
+        "Added quick flick swipe gestures and tap to inspect full photo on Swipe and Bin screens",
+        "Added system back navigation for Kept albums and tabs with a single clean top header",
+        "Added Restore All button and direct-delete helper banner in Recycle Bin",
+        "Polished bottom nav icons, Bin badge alignment, empty states, and dark button borders",
+      ),
+    ),
+    ReleaseLogEntry(
       version = "1.0.0",
       notes = listOf(
         "Built native dark-theme Android app with Jetpack Compose",

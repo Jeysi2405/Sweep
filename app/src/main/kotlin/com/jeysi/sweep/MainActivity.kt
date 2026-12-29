@@ -12,11 +12,15 @@ import android.os.Environment
 import android.provider.Settings
 import androidx.activity.ComponentActivity
 import androidx.activity.SystemBarStyle
+import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.activity.result.IntentSenderRequest
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.animation.Crossfade
+import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -29,6 +33,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
@@ -36,15 +41,20 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.outlined.ArrowBack
+import androidx.compose.material.icons.filled.Delete
+import androidx.compose.material.icons.filled.PhotoLibrary
+import androidx.compose.material.icons.filled.Style
 import androidx.compose.material.icons.outlined.BarChart
 import androidx.compose.material.icons.outlined.Close
 import androidx.compose.material.icons.outlined.DeleteOutline
 import androidx.compose.material.icons.outlined.PhotoLibrary
 import androidx.compose.material.icons.outlined.Style
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Snackbar
+import androidx.compose.material3.SnackbarDuration
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Text
@@ -65,6 +75,7 @@ import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.core.content.ContextCompat
@@ -74,10 +85,12 @@ import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import com.jeysi.sweep.data.local.SweepDatabaseHelper
 import com.jeysi.sweep.data.media.MediaStorePhotoRepository
+import com.jeysi.sweep.data.model.FormatUtils
 import com.jeysi.sweep.data.model.PhotoItem
 import com.jeysi.sweep.data.updater.GitHubReleaseUpdater
 import com.jeysi.sweep.ui.SweepEffect
 import com.jeysi.sweep.ui.SweepTab
+import com.jeysi.sweep.ui.SweepUiState
 import com.jeysi.sweep.ui.SweepViewModel
 import com.jeysi.sweep.ui.UpdateUiState
 import com.jeysi.sweep.ui.components.ConfettiOverlay
@@ -186,6 +199,15 @@ private fun SweepApp(
   var shatterTrigger by remember { mutableIntStateOf(0) }
   var shatterIntense by remember { mutableStateOf(false) }
 
+  // Back button closes album detail first, then returns to Swipe tab
+  BackHandler(enabled = uiState.isAlbumDetailOpen || uiState.selectedTab != SweepTab.SWIPE) {
+    if (uiState.isAlbumDetailOpen) {
+      viewModel.closeAlbumDetail()
+    } else {
+      viewModel.selectTab(SweepTab.SWIPE)
+    }
+  }
+
   fun checkPermissions(): Pair<Boolean, Boolean> {
     val allFiles = Build.VERSION.SDK_INT < Build.VERSION_CODES.R ||
       Environment.isExternalStorageManager()
@@ -259,7 +281,11 @@ private fun SweepApp(
         }
 
         is SweepEffect.ShowToast -> {
-          snackbarHostState.showSnackbar(effect.message)
+          snackbarHostState.currentSnackbarData?.dismiss()
+          snackbarHostState.showSnackbar(
+            message = effect.message,
+            duration = SnackbarDuration.Short,
+          )
         }
 
         is SweepEffect.LaunchFallbackDelete -> {
@@ -294,23 +320,16 @@ private fun SweepApp(
             containerColor = SweepColors.SurfaceElevated,
             contentColor = SweepColors.Ink,
             shape = RoundedCornerShape(999.dp),
-            modifier = Modifier.padding(bottom = 8.dp),
+            modifier = Modifier.padding(horizontal = 20.dp, vertical = 8.dp),
           )
         }
       },
       topBar = {
         SweepTopBar(
-          progressText = if (canLoadPhotos && uiState.selectedTab == SweepTab.SWIPE && uiState.totalInFilterCount > 0) {
-            val current = if (uiState.deckPhotos.isNotEmpty()) {
-              uiState.reviewedInFilterCount + 1
-            } else {
-              uiState.totalInFilterCount
-            }
-            "$current / ${uiState.totalInFilterCount}"
-          } else {
-            null
-          },
+          uiState = uiState,
+          canLoadPhotos = canLoadPhotos,
           hasUpdateDot = hasUpdateAvailable,
+          onBackFromAlbum = { viewModel.closeAlbumDetail() },
           onOpenStats = { showStatsSheet = true },
         )
       },
@@ -339,24 +358,31 @@ private fun SweepApp(
               .background(SweepColors.AccentWash)
               .border(1.dp, SweepColors.Accent.copy(alpha = 0.45f), RoundedCornerShape(12.dp))
               .clickable { showStatsSheet = true }
-              .padding(horizontal = 12.dp, vertical = 8.dp),
+              .padding(start = 12.dp, end = 6.dp, top = 6.dp, bottom = 6.dp),
             horizontalArrangement = Arrangement.SpaceBetween,
             verticalAlignment = Alignment.CenterVertically,
           ) {
             Text(
-              text = "Update ${release.tagName} available",
+              text = "Update ${release.tagName} ready  ·  Tap to install",
               color = SweepColors.Accent,
               fontSize = 12.sp,
               fontWeight = FontWeight.SemiBold,
+              modifier = Modifier.weight(1f),
             )
-            Icon(
-              imageVector = Icons.Outlined.Close,
-              contentDescription = "Dismiss update banner",
-              tint = SweepColors.InkMuted,
+            Box(
               modifier = Modifier
-                .size(16.dp)
+                .size(32.dp)
+                .clip(CircleShape)
                 .clickable { viewModel.dismissUpdateBanner() },
-            )
+              contentAlignment = Alignment.Center,
+            ) {
+              Icon(
+                imageVector = Icons.Outlined.Close,
+                contentDescription = "Dismiss update banner",
+                tint = SweepColors.InkMuted,
+                modifier = Modifier.size(16.dp),
+              )
+            }
           }
         }
 
@@ -368,40 +394,48 @@ private fun SweepApp(
             modifier = Modifier.weight(1f),
           )
         } else {
-          when (uiState.selectedTab) {
-            SweepTab.SWIPE -> SwipeScreen(
-              uiState = uiState,
-              onSwipeLeftDelete = { viewModel.swipeLeftDelete(it) },
-              onSwipeRightKeep = { viewModel.swipeRightKeep(it) },
-              onUndo = { viewModel.undoLastSwipe() },
-              onSelectFolder = { viewModel.selectFolder(it) },
-              onToggleSort = { viewModel.toggleSortOrder() },
-              onProbeTopDimensions = { viewModel.probeTopCardDimensionsIfNeeded() },
-              onOpenBin = { viewModel.selectTab(SweepTab.BIN) },
-              onOpenKept = { viewModel.selectTab(SweepTab.KEPT) },
-              modifier = Modifier.weight(1f),
-            )
+          Crossfade(
+            targetState = uiState.selectedTab,
+            animationSpec = tween(durationMillis = 150),
+            label = "TabTransition",
+            modifier = Modifier.weight(1f),
+          ) { tab ->
+            when (tab) {
+              SweepTab.SWIPE -> SwipeScreen(
+                uiState = uiState,
+                onSwipeLeftDelete = { viewModel.swipeLeftDelete(it) },
+                onSwipeRightKeep = { viewModel.swipeRightKeep(it) },
+                onUndo = { viewModel.undoLastSwipe() },
+                onSelectFolder = { viewModel.selectFolder(it) },
+                onToggleSort = { viewModel.toggleSortOrder() },
+                onProbeTopDimensions = { viewModel.probeTopCardDimensionsIfNeeded() },
+                onOpenBin = { viewModel.selectTab(SweepTab.BIN) },
+                onOpenKept = { viewModel.selectTab(SweepTab.KEPT) },
+              )
 
-            SweepTab.KEPT -> KeptAlbumsScreen(
-              albums = uiState.keptAlbums,
-              openedAlbum = uiState.openedAlbum,
-              onOpenAlbum = { viewModel.openAlbum(it) },
-              onCloseAlbum = { viewModel.closeAlbumDetail() },
-              onRemoveFromKept = { viewModel.removeFromKept(it) },
-              onMoveKeptToBin = { viewModel.moveKeptToBin(it) },
-              modifier = Modifier.weight(1f),
-            )
+              SweepTab.KEPT -> KeptAlbumsScreen(
+                albums = uiState.keptAlbums,
+                openedAlbum = uiState.openedAlbum,
+                onOpenAlbum = { viewModel.openAlbum(it) },
+                onRemoveFromKept = { viewModel.removeFromKept(it) },
+                onMoveKeptToBin = { viewModel.moveKeptToBin(it) },
+                onGoToSwipe = { viewModel.selectTab(SweepTab.SWIPE) },
+              )
 
-            SweepTab.BIN -> RecycleBinScreen(
-              binPhotos = uiState.binPhotos,
-              binTotalBytes = uiState.binTotalBytes,
-              isDeleting = uiState.isDeletingBin,
-              deleteProgressCompleted = uiState.deleteProgressCompleted,
-              deleteProgressTotal = uiState.deleteProgressTotal,
-              onRestorePhoto = { viewModel.restoreFromBin(it) },
-              onConfirmEmptyBin = { viewModel.emptyBinPermanently() },
-              modifier = Modifier.weight(1f),
-            )
+              SweepTab.BIN -> RecycleBinScreen(
+                binPhotos = uiState.binPhotos,
+                binTotalBytes = uiState.binTotalBytes,
+                hasAllFilesAccess = uiState.hasAllFilesAccess,
+                isDeleting = uiState.isDeletingBin,
+                deleteProgressCompleted = uiState.deleteProgressCompleted,
+                deleteProgressTotal = uiState.deleteProgressTotal,
+                onRestorePhoto = { viewModel.restoreFromBin(it) },
+                onRestoreAll = { viewModel.restoreAllFromBin() },
+                onConfirmEmptyBin = { viewModel.emptyBinPermanently() },
+                onEnableAllFilesAccess = onOpenAllFilesSettings,
+                onGoToSwipe = { viewModel.selectTab(SweepTab.SWIPE) },
+              )
+            }
           }
         }
       }
@@ -426,59 +460,145 @@ private fun SweepApp(
 
 @Composable
 private fun SweepTopBar(
-  progressText: String?,
+  uiState: SweepUiState,
+  canLoadPhotos: Boolean,
   hasUpdateDot: Boolean,
+  onBackFromAlbum: () -> Unit,
   onOpenStats: () -> Unit,
 ) {
+  val openedAlbum = if (canLoadPhotos && uiState.selectedTab == SweepTab.KEPT) uiState.openedAlbum else null
+
   Row(
     modifier = Modifier
       .fillMaxWidth()
       .statusBarsPadding()
-      .padding(start = 16.dp, end = 8.dp, top = 8.dp, bottom = 6.dp),
+      .padding(start = if (openedAlbum != null) 8.dp else 16.dp, end = 14.dp, top = 8.dp, bottom = 8.dp),
     horizontalArrangement = Arrangement.SpaceBetween,
     verticalAlignment = Alignment.CenterVertically,
   ) {
-    Row(verticalAlignment = Alignment.CenterVertically) {
-      Text(
-        text = "Sweep",
-        color = SweepColors.Ink,
-        fontSize = 22.sp,
-        fontWeight = FontWeight.Bold,
-        letterSpacing = (-0.5).sp,
-      )
-      if (progressText != null) {
-        Spacer(modifier = Modifier.width(10.dp))
-        Text(
-          text = progressText,
-          color = SweepColors.InkMuted,
-          fontSize = 12.sp,
-          fontWeight = FontWeight.Medium,
-          style = TextStyle(fontFeatureSettings = "tnum"),
+    if (openedAlbum != null) {
+      Row(
+        verticalAlignment = Alignment.CenterVertically,
+        modifier = Modifier.weight(1f).padding(end = 8.dp),
+      ) {
+        Box(
           modifier = Modifier
-            .clip(RoundedCornerShape(999.dp))
-            .background(SweepColors.Surface)
-            .border(1.dp, SweepColors.Border, RoundedCornerShape(999.dp))
-            .padding(horizontal = 9.dp, vertical = 3.dp),
+            .size(40.dp)
+            .clip(CircleShape)
+            .clickable(onClick = onBackFromAlbum),
+          contentAlignment = Alignment.Center,
+        ) {
+          Icon(
+            imageVector = Icons.AutoMirrored.Outlined.ArrowBack,
+            contentDescription = "Back to albums",
+            tint = SweepColors.Ink,
+            modifier = Modifier.size(22.dp),
+          )
+        }
+        Spacer(modifier = Modifier.width(6.dp))
+        Column {
+          Text(
+            text = openedAlbum.name,
+            color = SweepColors.Ink,
+            fontSize = 18.sp,
+            fontWeight = FontWeight.Bold,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+          )
+          Text(
+            text = "${openedAlbum.photos.size} ${if (openedAlbum.photos.size == 1) "photo" else "photos"}  ·  ${FormatUtils.formatSizeMb(openedAlbum.totalBytes)}",
+            color = SweepColors.InkMuted,
+            fontSize = 11.sp,
+            style = TextStyle(fontFeatureSettings = "tnum"),
+          )
+        }
+      }
+    } else {
+      val title = when {
+        !canLoadPhotos || uiState.selectedTab == SweepTab.SWIPE -> "Sweep"
+        uiState.selectedTab == SweepTab.KEPT -> "Kept"
+        else -> "Recycle Bin"
+      }
+      val pillText = when {
+        !canLoadPhotos -> null
+        uiState.selectedTab == SweepTab.SWIPE && uiState.totalInFilterCount > 0 -> {
+          val current = if (uiState.deckPhotos.isNotEmpty()) {
+            uiState.reviewedInFilterCount + 1
+          } else {
+            uiState.totalInFilterCount
+          }
+          "$current / ${uiState.totalInFilterCount}"
+        }
+
+        uiState.selectedTab == SweepTab.KEPT -> {
+          val keptCount = uiState.keptAlbums.firstOrNull { it.bucketId == null }?.photos?.size ?: 0
+          if (keptCount > 0) "$keptCount" else null
+        }
+
+        uiState.selectedTab == SweepTab.BIN -> {
+          if (uiState.binPhotos.isNotEmpty()) {
+            "${uiState.binPhotos.size} · ${FormatUtils.formatSizeMb(uiState.binTotalBytes)}"
+          } else {
+            null
+          }
+        }
+
+        else -> null
+      }
+
+      Row(verticalAlignment = Alignment.CenterVertically) {
+        Text(
+          text = title,
+          color = SweepColors.Ink,
+          fontSize = 22.sp,
+          fontWeight = FontWeight.Bold,
+          letterSpacing = (-0.5).sp,
         )
+        if (pillText != null) {
+          Spacer(modifier = Modifier.width(10.dp))
+          Text(
+            text = pillText,
+            color = SweepColors.InkMuted,
+            fontSize = 12.sp,
+            fontWeight = FontWeight.Medium,
+            style = TextStyle(fontFeatureSettings = "tnum"),
+            modifier = Modifier
+              .clip(RoundedCornerShape(999.dp))
+              .background(SweepColors.Surface)
+              .border(1.dp, SweepColors.Border, RoundedCornerShape(999.dp))
+              .padding(horizontal = 9.dp, vertical = 3.dp),
+          )
+        }
       }
     }
 
+    // Crisp circular elevated Stats & Updates button
     Box {
-      IconButton(onClick = onOpenStats) {
+      Box(
+        modifier = Modifier
+          .size(38.dp)
+          .clip(CircleShape)
+          .background(SweepColors.SurfaceElevated)
+          .border(1.dp, SweepColors.Border, CircleShape)
+          .clickable(onClick = onOpenStats),
+        contentAlignment = Alignment.Center,
+      ) {
         Icon(
           imageVector = Icons.Outlined.BarChart,
           contentDescription = "Stats and Updates",
           tint = SweepColors.Ink,
+          modifier = Modifier.size(19.dp),
         )
       }
       if (hasUpdateDot) {
         Box(
           modifier = Modifier
             .align(Alignment.TopEnd)
-            .padding(top = 10.dp, end = 10.dp)
-            .size(8.dp)
+            .offset(x = 1.dp, y = (-1).dp)
+            .size(10.dp)
             .clip(CircleShape)
-            .background(SweepColors.Accent),
+            .background(SweepColors.Accent)
+            .border(1.5.dp, SweepColors.Background, CircleShape),
         )
       }
     }
@@ -491,65 +611,84 @@ private fun SweepBottomBar(
   binCount: Int,
   onSelectTab: (SweepTab) -> Unit,
 ) {
-  Row(
+  Column(
     modifier = Modifier
       .fillMaxWidth()
-      .background(SweepColors.Surface)
-      .border(1.dp, SweepColors.Border)
-      .navigationBarsPadding()
-      .padding(horizontal = 12.dp, vertical = 8.dp),
-    horizontalArrangement = Arrangement.SpaceEvenly,
-    verticalAlignment = Alignment.CenterVertically,
+      .background(SweepColors.Surface),
   ) {
-    BottomNavItem(
-      label = SweepTab.SWIPE.label,
-      icon = Icons.Outlined.Style,
-      selected = selectedTab == SweepTab.SWIPE,
-      badgeCount = 0,
-      onClick = { onSelectTab(SweepTab.SWIPE) },
-      modifier = Modifier.weight(1f),
-    )
-    BottomNavItem(
-      label = SweepTab.KEPT.label,
-      icon = Icons.Outlined.PhotoLibrary,
-      selected = selectedTab == SweepTab.KEPT,
-      badgeCount = 0,
-      onClick = { onSelectTab(SweepTab.KEPT) },
-      modifier = Modifier.weight(1f),
-    )
-    BottomNavItem(
-      label = SweepTab.BIN.label,
-      icon = Icons.Outlined.DeleteOutline,
-      selected = selectedTab == SweepTab.BIN,
-      badgeCount = binCount,
-      onClick = { onSelectTab(SweepTab.BIN) },
-      modifier = Modifier.weight(1f),
-    )
+    HorizontalDivider(color = SweepColors.Border, thickness = 1.dp)
+    Row(
+      modifier = Modifier
+        .fillMaxWidth()
+        .navigationBarsPadding()
+        .padding(horizontal = 12.dp, vertical = 8.dp),
+      horizontalArrangement = Arrangement.spacedBy(8.dp),
+      verticalAlignment = Alignment.CenterVertically,
+    ) {
+      BottomNavItem(
+        label = SweepTab.SWIPE.label,
+        selectedIcon = Icons.Filled.Style,
+        unselectedIcon = Icons.Outlined.Style,
+        selected = selectedTab == SweepTab.SWIPE,
+        badgeCount = 0,
+        onClick = { onSelectTab(SweepTab.SWIPE) },
+        modifier = Modifier.weight(1f),
+      )
+      BottomNavItem(
+        label = SweepTab.KEPT.label,
+        selectedIcon = Icons.Filled.PhotoLibrary,
+        unselectedIcon = Icons.Outlined.PhotoLibrary,
+        selected = selectedTab == SweepTab.KEPT,
+        badgeCount = 0,
+        onClick = { onSelectTab(SweepTab.KEPT) },
+        modifier = Modifier.weight(1f),
+      )
+      BottomNavItem(
+        label = SweepTab.BIN.label,
+        selectedIcon = Icons.Filled.Delete,
+        unselectedIcon = Icons.Outlined.DeleteOutline,
+        selected = selectedTab == SweepTab.BIN,
+        badgeCount = binCount,
+        onClick = { onSelectTab(SweepTab.BIN) },
+        modifier = Modifier.weight(1f),
+      )
+    }
   }
 }
 
 @Composable
 private fun BottomNavItem(
   label: String,
-  icon: ImageVector,
+  selectedIcon: ImageVector,
+  unselectedIcon: ImageVector,
   selected: Boolean,
   badgeCount: Int,
   onClick: () -> Unit,
   modifier: Modifier = Modifier,
 ) {
-  val contentColor = if (selected) SweepColors.Ink else SweepColors.InkMuted
+  val contentColor by animateColorAsState(
+    targetValue = if (selected) SweepColors.Ink else SweepColors.InkMuted,
+    animationSpec = tween(160),
+    label = "NavContentColor",
+  )
+  val bgColor by animateColorAsState(
+    targetValue = if (selected) SweepColors.SurfaceElevated else Color.Transparent,
+    animationSpec = tween(160),
+    label = "NavBgColor",
+  )
+
   Column(
     modifier = modifier
       .clip(RoundedCornerShape(14.dp))
-      .background(if (selected) SweepColors.SurfaceElevated else Color.Transparent)
+      .background(bgColor)
       .clickable(onClick = onClick)
       .padding(vertical = 8.dp),
     horizontalAlignment = Alignment.CenterHorizontally,
     verticalArrangement = Arrangement.Center,
   ) {
-    Box {
+    Box(contentAlignment = Alignment.Center) {
       Icon(
-        imageVector = icon,
+        imageVector = if (selected) selectedIcon else unselectedIcon,
         contentDescription = label,
         tint = contentColor,
         modifier = Modifier.size(22.dp),
@@ -563,10 +702,11 @@ private fun BottomNavItem(
           style = TextStyle(fontFeatureSettings = "tnum"),
           modifier = Modifier
             .align(Alignment.TopEnd)
-            .padding(start = 12.dp)
+            .offset(x = 12.dp, y = (-5).dp)
             .clip(RoundedCornerShape(999.dp))
             .background(SweepColors.Delete)
-            .padding(horizontal = 4.dp, vertical = 1.dp),
+            .border(1.5.dp, SweepColors.Surface, RoundedCornerShape(999.dp))
+            .padding(horizontal = 5.dp, vertical = 1.dp),
         )
       }
     }

@@ -240,6 +240,17 @@ class SweepViewModel(
     _effects.tryEmit(SweepEffect.ShowToast("Restored to deck"))
   }
 
+  fun restoreAllFromBin() {
+    val current = _uiState.value
+    if (current.isDeletingBin || current.binPhotos.isEmpty()) return
+    val binIds = current.binPhotos.mapTo(mutableSetOf()) { it.id }
+    binIds.forEach { decisions.remove(it) }
+    stateStore.removeDecisions(binIds)
+    undoStack.removeAll { it.photoId in binIds }
+    recomputeState()
+    _effects.tryEmit(SweepEffect.ShowToast("Restored all photos"))
+  }
+
   fun removeFromKept(photo: PhotoItem) {
     decisions.remove(photo.id)
     stateStore.clearDecision(photo.id)
