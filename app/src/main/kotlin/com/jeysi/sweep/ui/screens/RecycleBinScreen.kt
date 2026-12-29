@@ -42,8 +42,6 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.draw.shadow
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
@@ -253,31 +251,23 @@ fun RecycleBinScreen(
         }
       }
 
-      // Solid, borderless secondary floating bar (Restore + Delete) above the main floating nav bar
-      val capsuleShape = RoundedCornerShape(SweepRadius.pill)
+      // Floating Restore + Delete buttons directly above the main floating nav bar (no dark backing)
       Box(
         modifier = Modifier
           .align(Alignment.BottomCenter)
           .navigationBarsPadding()
           .padding(start = SweepSpacing.lg, end = SweepSpacing.lg, bottom = 80.dp)
           .fillMaxWidth()
-          .height(56.dp)
-          .shadow(
-            elevation = 16.dp,
-            shape = capsuleShape,
-            ambientColor = Color.Black,
-            spotColor = Color.Black,
-          )
-          .clip(capsuleShape)
-          .background(SweepColors.SurfaceFloating)
-          .padding(SweepSpacing.xs),
+          .height(SweepSize.touchMin),
         contentAlignment = Alignment.Center,
       ) {
         if (isDeleting) {
           Column(
             modifier = Modifier
               .fillMaxWidth()
-              .padding(horizontal = SweepSpacing.md),
+              .clip(RoundedCornerShape(SweepRadius.pill))
+              .background(SweepColors.SurfaceFloating)
+              .padding(horizontal = SweepSpacing.lg, vertical = SweepSpacing.sm),
             verticalArrangement = Arrangement.spacedBy(SweepSpacing.xs),
           ) {
             Row(
@@ -313,7 +303,7 @@ fun RecycleBinScreen(
         } else {
           Row(
             modifier = Modifier.fillMaxSize(),
-            horizontalArrangement = Arrangement.spacedBy(SweepSpacing.xs),
+            horizontalArrangement = Arrangement.spacedBy(SweepSpacing.sm),
             verticalAlignment = Alignment.CenterVertically,
           ) {
             Row(

@@ -383,7 +383,7 @@ class SweepViewModel(
             showUpdateBanner = false,
           )
           if (!silent) {
-            _effects.tryEmit(SweepEffect.ShowToast("You're on the latest version"))
+            _effects.tryEmit(SweepEffect.ShowToast("App is up to date"))
           }
         }
 

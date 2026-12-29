@@ -5,6 +5,7 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -24,7 +25,6 @@ import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.CircularProgressIndicator
-import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
@@ -64,8 +64,11 @@ fun SettingsScreen(
   var confirmResetKept by remember { mutableStateOf(false) }
   val navBarBottom = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
 
-  val hasUpdate = uiState.updateState is UpdateUiState.Available ||
-    uiState.updateState is UpdateUiState.ReadyToInstall
+  val updateState = uiState.updateState
+  val hasUpdate = updateState is UpdateUiState.Available ||
+    updateState is UpdateUiState.ReadyToInstall
+  val isChecking = updateState is UpdateUiState.Checking
+  val isDownloading = updateState is UpdateUiState.Downloading
   val canResetKept = uiState.keptAlbums.isNotEmpty()
 
   Column(
@@ -80,7 +83,7 @@ fun SettingsScreen(
       ),
     verticalArrangement = Arrangement.spacedBy(SweepSpacing.md),
   ) {
-    // App Update & Release Log card
+    // App Update & Release Log card (no dividers)
     Column(
       modifier = Modifier
         .fillMaxWidth()
@@ -90,12 +93,16 @@ fun SettingsScreen(
         .padding(SweepSpacing.lg),
       verticalArrangement = Arrangement.spacedBy(SweepSpacing.md),
     ) {
+      // Header row: Icon + App Update + version beside name + Check button on the right edge
       Row(
         modifier = Modifier.fillMaxWidth(),
         horizontalArrangement = Arrangement.SpaceBetween,
         verticalAlignment = Alignment.CenterVertically,
       ) {
-        Row(verticalAlignment = Alignment.CenterVertically) {
+        Row(
+          verticalAlignment = Alignment.CenterVertically,
+          modifier = Modifier.weight(1f).padding(end = SweepSpacing.sm),
+        ) {
           PhIcon(
             resId = if (hasUpdate) PhosphorIcons.UpdateFill else PhosphorIcons.UpdateRegular,
             contentDescription = null,
@@ -109,72 +116,53 @@ fun SettingsScreen(
             fontSize = 14.sp,
             fontWeight = FontWeight.SemiBold,
           )
+          Spacer(modifier = Modifier.width(SweepSpacing.sm))
+          Text(
+            text = "v${uiState.currentVersionName}",
+            style = SweepText.tabular(size = 12.sp, weight = FontWeight.Medium, color = SweepColors.InkMuted),
+            modifier = Modifier
+              .clip(RoundedCornerShape(SweepRadius.pill))
+              .background(SweepColors.SurfaceElevated)
+              .padding(horizontal = SweepSpacing.sm, vertical = SweepSpacing.xs),
+          )
         }
-        Text(
-          text = "v${uiState.currentVersionName}",
-          style = SweepText.tabular(size = 12.sp, weight = FontWeight.Medium, color = SweepColors.InkMuted),
+
+        Box(
           modifier = Modifier
+            .height(34.dp)
             .clip(RoundedCornerShape(SweepRadius.pill))
             .background(SweepColors.SurfaceElevated)
-            .padding(horizontal = SweepSpacing.sm, vertical = SweepSpacing.xs),
-        )
-      }
-
-      when (val update = uiState.updateState) {
-        UpdateUiState.Idle -> {
-          OutlinedButton(
-            onClick = onCheckForUpdates,
-            border = BorderStroke(1.dp, SweepColors.BorderStrong),
-            shape = RoundedCornerShape(SweepRadius.md),
-            modifier = Modifier
-              .fillMaxWidth()
-              .height(SweepSize.touchMin),
-          ) {
-            Text(text = "Check for Updates", color = SweepColors.Ink, fontSize = 14.sp)
-          }
-        }
-
-        UpdateUiState.Checking -> {
-          Row(
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(SweepSpacing.md),
-          ) {
+            .border(1.dp, SweepColors.BorderStrong, RoundedCornerShape(SweepRadius.pill))
+            .clickable(enabled = !isChecking && !isDownloading, onClick = onCheckForUpdates)
+            .padding(horizontal = SweepSpacing.md),
+          contentAlignment = Alignment.Center,
+        ) {
+          if (isChecking) {
             CircularProgressIndicator(
               color = SweepColors.Accent,
               strokeWidth = 2.dp,
-              modifier = Modifier.size(SweepSize.iconMd),
+              modifier = Modifier.size(14.dp),
             )
-            Text(text = "Checking", color = SweepColors.InkMuted, fontSize = 14.sp)
+          } else {
+            Text(
+              text = "Check",
+              color = SweepColors.Ink,
+              fontSize = 12.sp,
+              fontWeight = FontWeight.SemiBold,
+            )
           }
         }
+      }
 
-        UpdateUiState.UpToDate -> {
-          Text(
-            text = "Up to date",
-            color = SweepColors.Keep,
-            fontSize = 12.sp,
-            fontWeight = FontWeight.SemiBold,
-          )
-          OutlinedButton(
-            onClick = onCheckForUpdates,
-            border = BorderStroke(1.dp, SweepColors.BorderStrong),
-            shape = RoundedCornerShape(SweepRadius.md),
-            modifier = Modifier
-              .fillMaxWidth()
-              .height(SweepSize.touchMin),
-          ) {
-            Text(text = "Check Again", color = SweepColors.Ink, fontSize = 14.sp)
-          }
-        }
-
+      when (updateState) {
         is UpdateUiState.Available -> {
           Text(
-            text = "Update ${update.release.tagName} (${FormatUtils.formatSizeMb(update.release.apkSizeBytes)})",
+            text = "Update ${updateState.release.tagName} (${FormatUtils.formatSizeMb(updateState.release.apkSizeBytes)})",
             style = SweepText.tabular(size = 14.sp, weight = FontWeight.SemiBold, color = SweepColors.Accent),
           )
-          if (update.release.releaseNotes.isNotBlank()) {
+          if (updateState.release.releaseNotes.isNotBlank()) {
             Text(
-              text = update.release.releaseNotes,
+              text = updateState.release.releaseNotes,
               color = SweepColors.InkMuted,
               fontSize = 12.sp,
               lineHeight = 18.sp,
@@ -196,19 +184,19 @@ fun SettingsScreen(
         }
 
         is UpdateUiState.Downloading -> {
-          val pct = (update.progress * 100f).toInt().coerceIn(0, 100)
+          val pct = (updateState.progress * 100f).toInt().coerceIn(0, 100)
           Row(
             modifier = Modifier.fillMaxWidth(),
             horizontalArrangement = Arrangement.SpaceBetween,
           ) {
-            Text(text = "Downloading ${update.release.tagName}", color = SweepColors.Ink, fontSize = 12.sp)
+            Text(text = "Downloading ${updateState.release.tagName}", color = SweepColors.Ink, fontSize = 12.sp)
             Text(
               text = "$pct%",
               style = SweepText.tabular(size = 12.sp, weight = FontWeight.Medium, color = SweepColors.InkMuted),
             )
           }
           LinearProgressIndicator(
-            progress = { update.progress.coerceIn(0f, 1f) },
+            progress = { updateState.progress.coerceIn(0f, 1f) },
             color = SweepColors.Accent,
             trackColor = SweepColors.SurfacePressed,
             modifier = Modifier
@@ -220,7 +208,7 @@ fun SettingsScreen(
 
         is UpdateUiState.ReadyToInstall -> {
           Text(
-            text = "${update.release.tagName} ready",
+            text = "${updateState.release.tagName} ready",
             color = SweepColors.Keep,
             fontSize = 12.sp,
             fontWeight = FontWeight.SemiBold,
@@ -242,24 +230,17 @@ fun SettingsScreen(
 
         is UpdateUiState.Error -> {
           Text(
-            text = update.message,
+            text = updateState.message,
             color = SweepColors.Delete,
             fontSize = 12.sp,
           )
-          OutlinedButton(
-            onClick = onCheckForUpdates,
-            border = BorderStroke(1.dp, SweepColors.BorderStrong),
-            shape = RoundedCornerShape(SweepRadius.md),
-            modifier = Modifier
-              .fillMaxWidth()
-              .height(SweepSize.touchMin),
-          ) {
-            Text(text = "Retry", color = SweepColors.Ink, fontSize = 14.sp)
-          }
         }
-      }
 
-      HorizontalDivider(color = SweepColors.Border, thickness = 1.dp)
+        UpdateUiState.Idle,
+        UpdateUiState.Checking,
+        UpdateUiState.UpToDate,
+        -> Unit
+      }
 
       Row(
         modifier = Modifier

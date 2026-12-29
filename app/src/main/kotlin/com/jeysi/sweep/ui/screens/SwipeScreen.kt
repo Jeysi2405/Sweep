@@ -36,7 +36,6 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
@@ -168,27 +167,17 @@ fun SwipeScreen(
       )
     }
 
-    // Solid, borderless secondary floating action bar positioned above the main floating nav bar
+    // Floating action buttons positioned cleanly above the main floating nav bar (no dark container backing)
     if (uiState.deckPhotos.isNotEmpty()) {
       val topPhoto = uiState.deckPhotos.firstOrNull()
-      val capsuleShape = RoundedCornerShape(SweepRadius.pill)
       Row(
         modifier = Modifier
           .align(Alignment.BottomCenter)
           .navigationBarsPadding()
           .padding(start = SweepSpacing.lg, end = SweepSpacing.lg, bottom = 80.dp)
           .fillMaxWidth()
-          .height(56.dp)
-          .shadow(
-            elevation = 16.dp,
-            shape = capsuleShape,
-            ambientColor = Color.Black,
-            spotColor = Color.Black,
-          )
-          .clip(capsuleShape)
-          .background(SweepColors.SurfaceFloating)
-          .padding(SweepSpacing.xs),
-        horizontalArrangement = Arrangement.spacedBy(SweepSpacing.xs),
+          .height(SweepSize.touchMin),
+        horizontalArrangement = Arrangement.spacedBy(SweepSpacing.sm),
         verticalAlignment = Alignment.CenterVertically,
       ) {
         FloatingActionPill(

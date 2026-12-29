@@ -17,7 +17,9 @@ import com.jeysi.sweep.data.updater.UpdateCheckResult
 import java.io.File
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.StandardTestDispatcher
+import kotlinx.coroutines.test.UnconfinedTestDispatcher
 import kotlinx.coroutines.test.advanceUntilIdle
 import kotlinx.coroutines.test.resetMain
 import kotlinx.coroutines.test.runTest
@@ -138,6 +140,27 @@ class SweepViewModelTest {
 
     assertTrue(vm.uiState.value.updateState is UpdateUiState.Available)
     assertTrue(vm.uiState.value.showUpdateBanner)
+  }
+
+  @Test
+  fun emitsUpToDateToastWhenAlreadyLatest() = runTest {
+    val vm = SweepViewModel(
+      FakeStateStore(),
+      FakePhotoRepository(emptyList()),
+      FakeReleaseUpdater(UpdateCheckResult.UpToDate("1.3.2")),
+      "1.3.2",
+    )
+    val emitted = mutableListOf<SweepEffect>()
+    val job = launch(UnconfinedTestDispatcher(testScheduler)) {
+      vm.effects.collect { emitted.add(it) }
+    }
+
+    vm.checkForUpdates(silent = false)
+    advanceUntilIdle()
+    job.cancel()
+
+    assertTrue(vm.uiState.value.updateState is UpdateUiState.UpToDate)
+    assertTrue(emitted.any { it is SweepEffect.ShowToast && it.message == "App is up to date" })
   }
 
   private class FakeStateStore : SweepStateStore {
