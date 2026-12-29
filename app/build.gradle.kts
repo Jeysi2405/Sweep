@@ -5,8 +5,8 @@ plugins {
   alias(libs.plugins.compose.compiler)
 }
 
-val appVersionCode = (findProperty("appVersionCode") as String?)?.toIntOrNull() ?: 7
-val appVersionName = (findProperty("appVersionName") as String?) ?: "1.3.9"
+val appVersionCode = (findProperty("appVersionCode") as String?)?.toIntOrNull() ?: 8
+val appVersionName = (findProperty("appVersionName") as String?) ?: "1.4.4"
 
 val keystorePropertiesFile = rootProject.file("keystore.properties")
 val keystoreProperties = Properties().apply {
@@ -109,6 +109,7 @@ dependencies {
   debugImplementation(libs.androidx.compose.ui.tooling)
 
   implementation(libs.coil.compose)
+  implementation(libs.haze)
 
   testImplementation(libs.junit)
   testImplementation(libs.kotlinx.coroutines.test)

@@ -105,6 +105,11 @@ import com.jeysi.sweep.ui.theme.SweepSize
 import com.jeysi.sweep.ui.theme.SweepSpacing
 import com.jeysi.sweep.ui.theme.SweepText
 import com.jeysi.sweep.ui.theme.SweepTheme
+import dev.chrisbanes.haze.HazeStyle
+import dev.chrisbanes.haze.HazeTint
+import dev.chrisbanes.haze.hazeEffect
+import dev.chrisbanes.haze.hazeSource
+import dev.chrisbanes.haze.rememberHazeState
 import java.io.File
 
 class MainActivity : ComponentActivity() {
@@ -290,86 +295,101 @@ private fun SweepApp(
   val canLoadPhotos = uiState.hasStoragePermission || uiState.hasAllFilesAccess
   val hasBanner = uiState.showUpdateBanner && uiState.updateState is UpdateUiState.Available
   val effectiveTopInset = SweepSize.topBarContentHeight + if (hasBanner) 44.dp else 0.dp
+  val hazeState = rememberHazeState(blurEnabled = true)
 
   Box(
     modifier = Modifier
       .fillMaxSize()
       .background(SweepColors.Background),
   ) {
-    // Full-screen content renders edge-to-edge behind the frosted glass top bar & floating nav bar
-    if (!canLoadPhotos) {
-      PermissionGateScreen(
-        needsAllFilesAccess = Build.VERSION.SDK_INT >= Build.VERSION_CODES.R,
-        onGrantAllFilesAccess = onOpenAllFilesSettings,
-        onGrantReadPermission = { launchReadPermissionRequest() },
-        modifier = Modifier.fillMaxSize(),
-      )
-    } else {
-      Crossfade(
-        targetState = uiState.selectedTab,
-        animationSpec = tween(durationMillis = 150),
-        label = "TabTransition",
-        modifier = Modifier.fillMaxSize(),
-      ) { tab ->
-        when (tab) {
-          SweepTab.SWIPE -> SwipeScreen(
-            uiState = uiState,
-            topInset = effectiveTopInset,
-            onSwipeLeftDelete = { viewModel.swipeLeftDelete(it) },
-            onSwipeRightKeep = { viewModel.swipeRightKeep(it) },
-            onUndo = { viewModel.undoLastSwipe() },
-            onSelectFolder = { viewModel.selectFolder(it) },
-            onProbeTopDimensions = { viewModel.probeTopCardDimensionsIfNeeded() },
-            onOpenBin = { viewModel.selectTab(SweepTab.BIN) },
-            onOpenKept = { viewModel.selectTab(SweepTab.KEPT) },
-          )
+    // Full-screen content registered as live blur source behind the frosted glass top bar
+    Box(
+      modifier = Modifier
+        .fillMaxSize()
+        .hazeSource(state = hazeState),
+    ) {
+      if (!canLoadPhotos) {
+        PermissionGateScreen(
+          needsAllFilesAccess = Build.VERSION.SDK_INT >= Build.VERSION_CODES.R,
+          onGrantAllFilesAccess = onOpenAllFilesSettings,
+          onGrantReadPermission = { launchReadPermissionRequest() },
+          modifier = Modifier.fillMaxSize(),
+        )
+      } else {
+        Crossfade(
+          targetState = uiState.selectedTab,
+          animationSpec = tween(durationMillis = 150),
+          label = "TabTransition",
+          modifier = Modifier.fillMaxSize(),
+        ) { tab ->
+          when (tab) {
+            SweepTab.SWIPE -> SwipeScreen(
+              uiState = uiState,
+              topInset = effectiveTopInset,
+              onSwipeLeftDelete = { viewModel.swipeLeftDelete(it) },
+              onSwipeRightKeep = { viewModel.swipeRightKeep(it) },
+              onUndo = { viewModel.undoLastSwipe() },
+              onSelectFolder = { viewModel.selectFolder(it) },
+              onProbeTopDimensions = { viewModel.probeTopCardDimensionsIfNeeded() },
+              onOpenBin = { viewModel.selectTab(SweepTab.BIN) },
+              onOpenKept = { viewModel.selectTab(SweepTab.KEPT) },
+            )
 
-          SweepTab.KEPT -> KeptAlbumsScreen(
-            albums = uiState.keptAlbums,
-            openedAlbum = uiState.openedAlbum,
-            topInset = effectiveTopInset,
-            onOpenAlbum = { viewModel.openAlbum(it) },
-            onRemoveFromKept = { viewModel.removeFromKept(it) },
-            onMoveKeptToBin = { viewModel.moveKeptToBin(it) },
-            onGoToSwipe = { viewModel.selectTab(SweepTab.SWIPE) },
-          )
+            SweepTab.KEPT -> KeptAlbumsScreen(
+              albums = uiState.keptAlbums,
+              openedAlbum = uiState.openedAlbum,
+              topInset = effectiveTopInset,
+              onOpenAlbum = { viewModel.openAlbum(it) },
+              onRemoveFromKept = { viewModel.removeFromKept(it) },
+              onMoveKeptToBin = { viewModel.moveKeptToBin(it) },
+              onGoToSwipe = { viewModel.selectTab(SweepTab.SWIPE) },
+            )
 
-          SweepTab.BIN -> RecycleBinScreen(
-            binPhotos = uiState.binPhotos,
-            binTotalBytes = uiState.binTotalBytes,
-            hasAllFilesAccess = uiState.hasAllFilesAccess,
-            isDeleting = uiState.isDeletingBin,
-            deleteProgressCompleted = uiState.deleteProgressCompleted,
-            deleteProgressTotal = uiState.deleteProgressTotal,
-            topInset = effectiveTopInset,
-            onRestorePhoto = { viewModel.restoreFromBin(it) },
-            onRestoreAll = { viewModel.restoreAllFromBin() },
-            onConfirmEmptyBin = { viewModel.emptyBinPermanently() },
-            onEnableAllFilesAccess = onOpenAllFilesSettings,
-            onGoToSwipe = { viewModel.selectTab(SweepTab.SWIPE) },
-          )
+            SweepTab.BIN -> RecycleBinScreen(
+              binPhotos = uiState.binPhotos,
+              binTotalBytes = uiState.binTotalBytes,
+              hasAllFilesAccess = uiState.hasAllFilesAccess,
+              isDeleting = uiState.isDeletingBin,
+              deleteProgressCompleted = uiState.deleteProgressCompleted,
+              deleteProgressTotal = uiState.deleteProgressTotal,
+              topInset = effectiveTopInset,
+              onRestorePhoto = { viewModel.restoreFromBin(it) },
+              onRestoreAll = { viewModel.restoreAllFromBin() },
+              onConfirmEmptyBin = { viewModel.emptyBinPermanently() },
+              onEnableAllFilesAccess = onOpenAllFilesSettings,
+              onGoToSwipe = { viewModel.selectTab(SweepTab.SWIPE) },
+            )
 
-          SweepTab.SETTINGS -> SettingsScreen(
-            uiState = uiState,
-            topInset = effectiveTopInset,
-            onCheckForUpdates = { viewModel.checkForUpdates(silent = false) },
-            onDownloadAndInstall = { viewModel.downloadAndInstallUpdate() },
-          )
+            SweepTab.SETTINGS -> SettingsScreen(
+              uiState = uiState,
+              topInset = effectiveTopInset,
+              onCheckForUpdates = { viewModel.checkForUpdates(silent = false) },
+              onDownloadAndInstall = { viewModel.downloadAndInstallUpdate() },
+            )
+          }
         }
       }
     }
 
-    // Frosted Glass Top Bar overlaid cleanly across all screens
+    // Real GPU-accelerated Frosted Glass Top Bar across all screens
     Column(
       modifier = Modifier
         .fillMaxWidth()
         .align(Alignment.TopCenter)
+        .hazeEffect(
+          state = hazeState,
+          style = HazeStyle(
+            backgroundColor = SweepColors.Background,
+            tint = HazeTint(color = Color(0x8C14141C)),
+            blurRadius = 24.dp,
+            noiseFactor = 0.12f,
+          ),
+        )
         .background(
           Brush.verticalGradient(
             colors = listOf(
-              SweepColors.FrostedTopStrong,
-              SweepColors.FrostedTopMid,
-              Color(0x6614141C),
+              Color(0x28FFFFFF),
+              Color(0x0AFFFFFF),
               Color.Transparent,
             ),
           ),
@@ -766,7 +786,7 @@ private fun FloatingNavItem(
         resId = if (selected) filledIconRes else regularIconRes,
         contentDescription = label,
         tint = contentColor,
-        size = SweepSize.iconMd,
+        size = 22.dp,
       )
       if (badgeCount > 0) {
         Text(
@@ -792,7 +812,7 @@ private fun FloatingNavItem(
         )
       }
     }
-    Spacer(modifier = Modifier.height(2.dp))
+    Spacer(modifier = Modifier.height(SweepSpacing.xs))
     Text(
       text = label,
       color = contentColor,

@@ -78,6 +78,7 @@ fun RecycleBinScreen(
   modifier: Modifier = Modifier,
 ) {
   var showConfirmDialog by remember { mutableStateOf(false) }
+  var showRestoreAllDialog by remember { mutableStateOf(false) }
   var previewPhoto by remember { mutableStateOf<PhotoItem?>(null) }
   val statusBarTop = WindowInsets.statusBars.asPaddingValues().calculateTopPadding()
   val navBarBottom = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
@@ -138,7 +139,7 @@ fun RecycleBinScreen(
           start = SweepSpacing.lg,
           top = statusBarTop + topInset + SweepSpacing.sm,
           end = SweepSpacing.lg,
-          bottom = navBarBottom + 168.dp,
+          bottom = navBarBottom + 184.dp,
         ),
         horizontalArrangement = Arrangement.spacedBy(SweepSpacing.md),
         verticalArrangement = Arrangement.spacedBy(SweepSpacing.md),
@@ -248,7 +249,7 @@ fun RecycleBinScreen(
         modifier = Modifier
           .align(Alignment.BottomCenter)
           .navigationBarsPadding()
-          .padding(start = SweepSpacing.lg, end = SweepSpacing.lg, bottom = 80.dp)
+          .padding(start = SweepSpacing.lg, end = SweepSpacing.lg, bottom = 96.dp)
           .fillMaxWidth(),
         contentAlignment = Alignment.Center,
       ) {
@@ -302,7 +303,7 @@ fun RecycleBinScreen(
                 .size(SweepSize.primaryButton)
                 .clip(CircleShape)
                 .background(SweepColors.KeepSolidBg)
-                .clickable(onClick = onRestoreAll),
+                .clickable { showRestoreAllDialog = true },
               contentAlignment = Alignment.Center,
             ) {
               PhIcon(
@@ -359,6 +360,46 @@ fun RecycleBinScreen(
         )
       }
     }
+  }
+
+  if (showRestoreAllDialog) {
+    AlertDialog(
+      onDismissRequest = { showRestoreAllDialog = false },
+      shape = RoundedCornerShape(SweepRadius.xl),
+      containerColor = SweepColors.SurfaceElevated,
+      titleContentColor = SweepColors.Ink,
+      textContentColor = SweepColors.InkMuted,
+      title = {
+        Text(text = "Restore all photos?", fontSize = 20.sp, fontWeight = FontWeight.Bold)
+      },
+      text = {
+        Text(
+          text = "Move ${binPhotos.size} ${if (binPhotos.size == 1) "photo" else "photos"} back to the Swipe deck.",
+          fontSize = 14.sp,
+        )
+      },
+      confirmButton = {
+        Button(
+          onClick = {
+            showRestoreAllDialog = false
+            onRestoreAll()
+          },
+          colors = ButtonDefaults.buttonColors(
+            containerColor = SweepColors.Keep,
+            contentColor = SweepColors.Background,
+          ),
+          shape = RoundedCornerShape(SweepRadius.md),
+          modifier = Modifier.height(SweepSize.compactButton),
+        ) {
+          Text(text = "Restore All", fontWeight = FontWeight.Bold, fontSize = 14.sp)
+        }
+      },
+      dismissButton = {
+        TextButton(onClick = { showRestoreAllDialog = false }) {
+          Text(text = "Cancel", color = SweepColors.Ink, fontSize = 14.sp)
+        }
+      },
+    )
   }
 
   if (showConfirmDialog) {

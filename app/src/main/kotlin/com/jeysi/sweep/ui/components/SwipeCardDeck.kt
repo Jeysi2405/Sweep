@@ -1,6 +1,5 @@
 package com.jeysi.sweep.ui.components
 
-import androidx.annotation.DrawableRes
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.spring
@@ -18,9 +17,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -34,7 +31,6 @@ import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
@@ -368,26 +364,6 @@ private fun PhotoDeckCard(
       MetadataPill(text = FormatUtils.formatSizeMb(photo.sizeBytes))
     }
 
-    // Fading Trash Can icon when deleting
-    if (deleteAlpha > 0.02f) {
-      FadingSwipeIcon(
-        iconRes = PhosphorIcons.TrashFill,
-        tint = SweepColors.Delete,
-        progress = deleteAlpha,
-        modifier = Modifier.align(Alignment.Center),
-      )
-    }
-
-    // Fading Lock icon when keeping
-    if (keepAlpha > 0.02f) {
-      FadingSwipeIcon(
-        iconRes = PhosphorIcons.LockFill,
-        tint = SweepColors.Keep,
-        progress = keepAlpha,
-        modifier = Modifier.align(Alignment.Center),
-      )
-    }
-
     // Bottom info scrim
     Box(
       modifier = Modifier
@@ -437,36 +413,6 @@ private fun PhotoDeckCard(
         )
       }
     }
-  }
-}
-
-@Composable
-private fun FadingSwipeIcon(
-  @DrawableRes iconRes: Int,
-  tint: Color,
-  progress: Float,
-  modifier: Modifier = Modifier,
-) {
-  val iconScale = 0.78f + progress * 0.22f
-  Box(
-    modifier = modifier
-      .size(84.dp)
-      .graphicsLayer {
-        scaleX = iconScale
-        scaleY = iconScale
-      }
-      .alpha(progress)
-      .clip(CircleShape)
-      .background(SweepColors.PillDark)
-      .border(1.5.dp, tint.copy(alpha = 0.75f), CircleShape),
-    contentAlignment = Alignment.Center,
-  ) {
-    PhIcon(
-      resId = iconRes,
-      contentDescription = null,
-      tint = tint,
-      size = 38.dp,
-    )
   }
 }
 

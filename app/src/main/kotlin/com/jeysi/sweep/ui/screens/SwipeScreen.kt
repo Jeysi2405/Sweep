@@ -91,7 +91,7 @@ fun SwipeScreen(
           top = statusBarTop + topInset + SweepSpacing.xs,
         )
         .navigationBarsPadding()
-        .padding(bottom = 148.dp),
+        .padding(bottom = 164.dp),
       contentAlignment = Alignment.Center,
     ) {
       when {
@@ -184,7 +184,7 @@ fun SwipeScreen(
         modifier = Modifier
           .align(Alignment.BottomCenter)
           .navigationBarsPadding()
-          .padding(start = SweepSpacing.lg, end = SweepSpacing.lg, bottom = 80.dp)
+          .padding(start = SweepSpacing.lg, end = SweepSpacing.lg, bottom = 96.dp)
           .fillMaxWidth()
           .height(SweepSize.touchMin),
         horizontalArrangement = Arrangement.spacedBy(SweepSpacing.sm),

@@ -55,8 +55,8 @@ object SweepSize {
   val iconMd = 20.dp
   val iconLg = 24.dp
   val topBarContentHeight = 56.dp
-  val floatingNavBarHeight = 60.dp
-  val floatingNavClearance = 88.dp
+  val floatingNavBarHeight = 72.dp
+  val floatingNavClearance = 100.dp
 }
 
 object SweepColors {

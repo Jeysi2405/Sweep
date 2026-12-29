@@ -19,6 +19,15 @@ data class ReleaseLogEntry(
 object ReleaseChangelog {
   val entries: List<ReleaseLogEntry> = listOf(
     ReleaseLogEntry(
+      version = "1.4.4",
+      notes = listOf(
+        ChangelogItem(ChangelogKind.REMOVED, "Removed bin and lock overlay icons while swiping cards"),
+        ChangelogItem(ChangelogKind.CHANGED, "Increased height of the main floating navigation bar"),
+        ChangelogItem(ChangelogKind.ADDED, "Added confirmation prompt before restoring all photos in Bin"),
+        ChangelogItem(ChangelogKind.CHANGED, "Upgraded top bar across all screens to real frosted glass blur"),
+      ),
+    ),
+    ReleaseLogEntry(
       version = "1.3.9",
       notes = listOf(
         ChangelogItem(ChangelogKind.CHANGED, "Split Recycle Bin Restore and Delete into icon-only floating buttons"),

@@ -38,6 +38,7 @@ object LegalDocuments {
       "Kotlin & Coroutines" to "Apache License 2.0",
       "AndroidX & Jetpack Compose" to "Apache License 2.0",
       "Coil Image Loader" to "Apache License 2.0",
+      "Haze Backdrop Blur" to "Apache License 2.0",
       "Phosphor Icons" to "MIT License (phosphoricons.com)",
       "Google Sans" to "Open Font License (Google Fonts)",
     ),
