@@ -8,13 +8,26 @@ data class ReleaseLogEntry(
 object ReleaseChangelog {
   val entries: List<ReleaseLogEntry> = listOf(
     ReleaseLogEntry(
+      version = "1.2.1",
+      notes = listOf(
+        "Removed stats and replaced the top bar icon with a Phosphor settings gear",
+        "Changed swipe photos to fit cleanly on screen instead of cropping",
+        "Made swiping straight and steady with no wobble or tilt",
+        "Removed confetti and shatter animations",
+        "Added fading trash icon with red edge fade on delete and fading lock icon with green edge fade on keep",
+        "Combined folder list items into one clean grouped card",
+        "Added smooth sliding tab animation on the translucent floating nav bar",
+        "Moved Bin Restore and Delete into a second floating pill bar above the main nav bar",
+      ),
+    ),
+    ReleaseLogEntry(
       version = "1.1.4",
       notes = listOf(
         "Switched all app icons to Phosphor regular and filled icons",
-        "Changed app typography to Google Sans across all screens and numbers",
+        "Changed app font to Google Sans across all screens and numbers",
         "Replaced the bottom bar with a floating pill navigation bar",
-        "Removed hint texts for a cleaner interface",
-        "Unified spacing, corner radius, touch targets, and card styles across all screens",
+        "Removed hint texts for a cleaner look",
+        "Unified spacing, corners, touch targets, and card layout across all screens",
       ),
     ),
     ReleaseLogEntry(
@@ -24,8 +37,8 @@ object ReleaseChangelog {
         "Animated Delete and Keep buttons so cards slide out smoothly on tap",
         "Added quick flick swipe gestures and tap to inspect full photo on Swipe and Bin screens",
         "Added system back navigation for Kept albums and tabs with a single clean top header",
-        "Added Restore All button and direct-delete helper banner in Recycle Bin",
-        "Polished bottom nav icons, Bin badge alignment, empty states, and dark button borders",
+        "Added Restore All button and quick All Files Access tip in Recycle Bin",
+        "Polished bottom navigation icons, Bin badge alignment, empty states, and dark button borders",
       ),
     ),
     ReleaseLogEntry(

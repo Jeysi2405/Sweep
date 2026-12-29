@@ -21,15 +21,22 @@ import androidx.activity.result.contract.ActivityResultContracts
 import androidx.annotation.DrawableRes
 import androidx.compose.animation.Crossfade
 import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.Spring
+import androidx.compose.animation.core.animateDpAsState
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -52,7 +59,6 @@ import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
@@ -61,6 +67,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
@@ -81,14 +88,12 @@ import com.jeysi.sweep.ui.SweepTab
 import com.jeysi.sweep.ui.SweepUiState
 import com.jeysi.sweep.ui.SweepViewModel
 import com.jeysi.sweep.ui.UpdateUiState
-import com.jeysi.sweep.ui.components.ConfettiOverlay
-import com.jeysi.sweep.ui.components.DeleteShatterOverlay
 import com.jeysi.sweep.ui.components.PhIcon
 import com.jeysi.sweep.ui.components.PhosphorIcons
 import com.jeysi.sweep.ui.screens.KeptAlbumsScreen
 import com.jeysi.sweep.ui.screens.PermissionGateScreen
 import com.jeysi.sweep.ui.screens.RecycleBinScreen
-import com.jeysi.sweep.ui.screens.StatsAndUpdateSheet
+import com.jeysi.sweep.ui.screens.SettingsSheet
 import com.jeysi.sweep.ui.screens.SwipeScreen
 import com.jeysi.sweep.ui.theme.SweepColors
 import com.jeysi.sweep.ui.theme.SweepRadius
@@ -188,10 +193,7 @@ private fun SweepApp(
   val uiState by viewModel.uiState.collectAsState()
   val snackbarHostState = remember { SnackbarHostState() }
 
-  var showStatsSheet by remember { mutableStateOf(false) }
-  var confettiTrigger by remember { mutableIntStateOf(0) }
-  var shatterTrigger by remember { mutableIntStateOf(0) }
-  var shatterIntense by remember { mutableStateOf(false) }
+  var showSettingsSheet by remember { mutableStateOf(false) }
 
   BackHandler(enabled = uiState.isAlbumDetailOpen || uiState.selectedTab != SweepTab.SWIPE) {
     if (uiState.isAlbumDetailOpen) {
@@ -264,15 +266,6 @@ private fun SweepApp(
   LaunchedEffect(viewModel) {
     viewModel.effects.collect { effect ->
       when (effect) {
-        SweepEffect.TriggerConfetti -> {
-          confettiTrigger++
-        }
-
-        is SweepEffect.TriggerDeleteShatter -> {
-          shatterIntense = effect.intense
-          shatterTrigger++
-        }
-
         is SweepEffect.ShowToast -> {
           snackbarHostState.currentSnackbarData?.dismiss()
           snackbarHostState.showSnackbar(
@@ -299,19 +292,26 @@ private fun SweepApp(
     uiState.updateState is UpdateUiState.ReadyToInstall
   val canLoadPhotos = uiState.hasStoragePermission || uiState.hasAllFilesAccess
 
+  val snackbarBottomOffset = when {
+    !canLoadPhotos -> SweepSpacing.lg
+    uiState.selectedTab == SweepTab.SWIPE && uiState.deckPhotos.isNotEmpty() -> 148.dp
+    uiState.selectedTab == SweepTab.BIN && uiState.binPhotos.isNotEmpty() -> 148.dp
+    else -> 84.dp
+  }
+
   Box(
     modifier = Modifier
       .fillMaxSize()
       .background(SweepColors.Background),
   ) {
     Scaffold(
-      containerColor = SweepColors.Background,
+      containerColor = Color.Transparent,
       snackbarHost = {
         SnackbarHost(
           hostState = snackbarHostState,
           modifier = Modifier
             .navigationBarsPadding()
-            .padding(bottom = if (canLoadPhotos) SweepSize.floatingNavClearance else SweepSpacing.lg),
+            .padding(bottom = snackbarBottomOffset),
         ) { data ->
           Snackbar(
             snackbarData = data,
@@ -326,10 +326,10 @@ private fun SweepApp(
         SweepTopBar(
           uiState = uiState,
           canLoadPhotos = canLoadPhotos,
-          isStatsOpen = showStatsSheet,
+          isSettingsOpen = showSettingsSheet,
           hasUpdateDot = hasUpdateAvailable,
           onBackFromAlbum = { viewModel.closeAlbumDetail() },
-          onOpenStats = { showStatsSheet = true },
+          onOpenSettings = { showSettingsSheet = true },
         )
       },
     ) { innerPadding ->
@@ -347,7 +347,7 @@ private fun SweepApp(
               .clip(RoundedCornerShape(SweepRadius.md))
               .background(SweepColors.AccentWash)
               .border(1.dp, SweepColors.Accent.copy(alpha = 0.45f), RoundedCornerShape(SweepRadius.md))
-              .clickable { showStatsSheet = true }
+              .clickable { showSettingsSheet = true }
               .padding(start = SweepSpacing.md, end = SweepSpacing.xs, top = SweepSpacing.xs, bottom = SweepSpacing.xs),
             horizontalArrangement = Arrangement.SpaceBetween,
             verticalAlignment = Alignment.CenterVertically,
@@ -431,7 +431,7 @@ private fun SweepApp(
       }
     }
 
-    // Floating Pill Navigation Bar (Apple HIG / Material 3 concentric capsule)
+    // Literal floating translucent pill navigation bar with Fluent sliding indicator
     if (canLoadPhotos) {
       FloatingSweepNavBar(
         selectedTab = uiState.selectedTab,
@@ -443,18 +443,14 @@ private fun SweepApp(
           .padding(horizontal = SweepSpacing.xl, vertical = SweepSpacing.md),
       )
     }
-
-    ConfettiOverlay(burstTrigger = confettiTrigger)
-    DeleteShatterOverlay(burstTrigger = shatterTrigger, intense = shatterIntense)
   }
 
-  if (showStatsSheet) {
-    StatsAndUpdateSheet(
+  if (showSettingsSheet) {
+    SettingsSheet(
       uiState = uiState,
-      onDismiss = { showStatsSheet = false },
+      onDismiss = { showSettingsSheet = false },
       onCheckForUpdates = { viewModel.checkForUpdates(silent = false) },
       onDownloadAndInstall = { viewModel.downloadAndInstallUpdate() },
-      onResetStats = { viewModel.resetStats() },
       onResetKeptHistory = { viewModel.resetKeptHistory() },
     )
   }
@@ -464,10 +460,10 @@ private fun SweepApp(
 private fun SweepTopBar(
   uiState: SweepUiState,
   canLoadPhotos: Boolean,
-  isStatsOpen: Boolean,
+  isSettingsOpen: Boolean,
   hasUpdateDot: Boolean,
   onBackFromAlbum: () -> Unit,
-  onOpenStats: () -> Unit,
+  onOpenSettings: () -> Unit,
 ) {
   val openedAlbum = if (canLoadPhotos && uiState.selectedTab == SweepTab.KEPT) uiState.openedAlbum else null
 
@@ -575,6 +571,7 @@ private fun SweepTopBar(
       }
     }
 
+    // Settings gear button (Phosphor Gear Regular / Fill)
     Box {
       Box(
         modifier = Modifier
@@ -582,12 +579,12 @@ private fun SweepTopBar(
           .clip(CircleShape)
           .background(SweepColors.SurfaceElevated)
           .border(1.dp, SweepColors.Border, CircleShape)
-          .clickable(onClick = onOpenStats),
+          .clickable(onClick = onOpenSettings),
         contentAlignment = Alignment.Center,
       ) {
         PhIcon(
-          resId = if (isStatsOpen) PhosphorIcons.ChartBarFill else PhosphorIcons.ChartBarRegular,
-          contentDescription = "Stats and Updates",
+          resId = if (isSettingsOpen) PhosphorIcons.GearFill else PhosphorIcons.GearRegular,
+          contentDescription = "Settings",
           tint = SweepColors.Ink,
           size = SweepSize.iconMd,
         )
@@ -615,7 +612,9 @@ private fun FloatingSweepNavBar(
   modifier: Modifier = Modifier,
 ) {
   val capsuleShape = RoundedCornerShape(SweepRadius.pill)
-  Row(
+  val selectedIndex = SweepTab.entries.indexOf(selectedTab).coerceAtLeast(0)
+
+  BoxWithConstraints(
     modifier = modifier
       .fillMaxWidth()
       .height(SweepSize.floatingNavBarHeight)
@@ -629,36 +628,60 @@ private fun FloatingSweepNavBar(
       .background(SweepColors.SurfaceFloating)
       .border(1.dp, SweepColors.BorderStrong, capsuleShape)
       .padding(SweepSpacing.xs),
-    horizontalArrangement = Arrangement.spacedBy(SweepSpacing.xs),
-    verticalAlignment = Alignment.CenterVertically,
   ) {
-    FloatingNavItem(
-      label = SweepTab.SWIPE.label,
-      filledIconRes = PhosphorIcons.CardsFill,
-      regularIconRes = PhosphorIcons.CardsRegular,
-      selected = selectedTab == SweepTab.SWIPE,
-      badgeCount = 0,
-      onClick = { onSelectTab(SweepTab.SWIPE) },
-      modifier = Modifier.weight(1f),
+    val slotWidth = maxWidth / 3f
+    val indicatorOffset by animateDpAsState(
+      targetValue = slotWidth * selectedIndex,
+      animationSpec = spring(
+        dampingRatio = 0.80f,
+        stiffness = Spring.StiffnessMediumLow,
+      ),
+      label = "FluentNavIndicator",
     )
-    FloatingNavItem(
-      label = SweepTab.KEPT.label,
-      filledIconRes = PhosphorIcons.ImagesFill,
-      regularIconRes = PhosphorIcons.ImagesRegular,
-      selected = selectedTab == SweepTab.KEPT,
-      badgeCount = 0,
-      onClick = { onSelectTab(SweepTab.KEPT) },
-      modifier = Modifier.weight(1f),
+
+    // Smooth Fluent sliding active capsule indicator
+    Box(
+      modifier = Modifier
+        .offset(x = indicatorOffset)
+        .width(slotWidth)
+        .fillMaxHeight()
+        .clip(capsuleShape)
+        .background(SweepColors.SurfaceFloatingActive)
+        .border(1.dp, SweepColors.BorderStrong, capsuleShape),
     )
-    FloatingNavItem(
-      label = SweepTab.BIN.label,
-      filledIconRes = PhosphorIcons.TrashFill,
-      regularIconRes = PhosphorIcons.TrashRegular,
-      selected = selectedTab == SweepTab.BIN,
-      badgeCount = binCount,
-      onClick = { onSelectTab(SweepTab.BIN) },
-      modifier = Modifier.weight(1f),
-    )
+
+    Row(
+      modifier = Modifier.fillMaxSize(),
+      verticalAlignment = Alignment.CenterVertically,
+    ) {
+      FloatingNavItem(
+        label = SweepTab.SWIPE.label,
+        filledIconRes = PhosphorIcons.CardsFill,
+        regularIconRes = PhosphorIcons.CardsRegular,
+        selected = selectedTab == SweepTab.SWIPE,
+        badgeCount = 0,
+        onClick = { onSelectTab(SweepTab.SWIPE) },
+        modifier = Modifier.weight(1f),
+      )
+      FloatingNavItem(
+        label = SweepTab.KEPT.label,
+        filledIconRes = PhosphorIcons.ImagesFill,
+        regularIconRes = PhosphorIcons.ImagesRegular,
+        selected = selectedTab == SweepTab.KEPT,
+        badgeCount = 0,
+        onClick = { onSelectTab(SweepTab.KEPT) },
+        modifier = Modifier.weight(1f),
+      )
+      FloatingNavItem(
+        label = SweepTab.BIN.label,
+        filledIconRes = PhosphorIcons.TrashFill,
+        regularIconRes = PhosphorIcons.TrashRegular,
+        selected = selectedTab == SweepTab.BIN,
+        badgeCount = binCount,
+        onClick = { onSelectTab(SweepTab.BIN) },
+        modifier = Modifier.weight(1f),
+      )
+    }
   }
 }
 
@@ -674,32 +697,37 @@ private fun FloatingNavItem(
 ) {
   val contentColor by animateColorAsState(
     targetValue = if (selected) SweepColors.Ink else SweepColors.InkMuted,
-    animationSpec = tween(160),
+    animationSpec = tween(durationMillis = 180),
     label = "NavContentColor",
   )
-  val pillColor by animateColorAsState(
-    targetValue = if (selected) SweepColors.SurfaceElevated else Color.Transparent,
-    animationSpec = tween(160),
-    label = "NavPillColor",
-  )
-  val borderColor by animateColorAsState(
-    targetValue = if (selected) SweepColors.BorderStrong else Color.Transparent,
-    animationSpec = tween(160),
-    label = "NavBorderColor",
+  val iconScale by animateFloatAsState(
+    targetValue = if (selected) 1.08f else 1.0f,
+    animationSpec = spring(
+      dampingRatio = 0.72f,
+      stiffness = Spring.StiffnessMedium,
+    ),
+    label = "NavIconScale",
   )
 
-  val pillShape = RoundedCornerShape(SweepRadius.pill)
   Column(
     modifier = modifier
-      .height(SweepSize.primaryButton)
-      .clip(pillShape)
-      .background(pillColor)
-      .border(1.dp, borderColor, pillShape)
-      .clickable(onClick = onClick),
+      .fillMaxHeight()
+      .clip(RoundedCornerShape(SweepRadius.pill))
+      .clickable(
+        interactionSource = remember { MutableInteractionSource() },
+        indication = null,
+        onClick = onClick,
+      ),
     horizontalAlignment = Alignment.CenterHorizontally,
     verticalArrangement = Arrangement.Center,
   ) {
-    Box(contentAlignment = Alignment.Center) {
+    Box(
+      contentAlignment = Alignment.Center,
+      modifier = Modifier.graphicsLayer {
+        scaleX = iconScale
+        scaleY = iconScale
+      },
+    ) {
       PhIcon(
         resId = if (selected) filledIconRes else regularIconRes,
         contentDescription = label,

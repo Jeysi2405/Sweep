@@ -1,12 +1,13 @@
 package com.jeysi.sweep.ui.components
 
+import androidx.annotation.DrawableRes
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
-import androidx.compose.foundation.gestures.detectDragGestures
+import androidx.compose.foundation.gestures.detectHorizontalDragGestures
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -17,7 +18,9 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -69,6 +72,7 @@ fun SwipeCardDeck(
   onSwipeRightKeep: (PhotoItem) -> Unit,
   onTopCardNeedsDimensions: () -> Unit,
   onCardTap: (PhotoItem) -> Unit = {},
+  onSwipeProgressChanged: (Float) -> Unit = {},
   programmaticAction: Pair<Int, SwipeDirection>? = null,
   modifier: Modifier = Modifier,
 ) {
@@ -83,17 +87,23 @@ fun SwipeCardDeck(
   val latestOnDelete by rememberUpdatedState(onSwipeLeftDelete)
   val latestOnKeep by rememberUpdatedState(onSwipeRightKeep)
   val latestOnTap by rememberUpdatedState(onCardTap)
+  val latestOnProgress by rememberUpdatedState(onSwipeProgressChanged)
 
   LaunchedEffect(topPhoto?.id) {
+    latestOnProgress(0f)
     if (topPhoto != null && (topPhoto.width <= 0 || topPhoto.height <= 0)) {
       onTopCardNeedsDimensions()
     }
   }
 
   val offsetX = remember(topPhoto?.id) { Animatable(0f) }
-  val offsetY = remember(topPhoto?.id) { Animatable(0f) }
   var crossedThreshold by remember(topPhoto?.id) { mutableStateOf(false) }
   var isCommitting by remember(topPhoto?.id) { mutableStateOf(false) }
+
+  val signedProgress = (offsetX.value / swipeThresholdPx).coerceIn(-1f, 1f)
+  LaunchedEffect(signedProgress) {
+    latestOnProgress(signedProgress)
+  }
 
   LaunchedEffect(programmaticAction?.first) {
     val action = programmaticAction ?: return@LaunchedEffect
@@ -103,17 +113,19 @@ fun SwipeCardDeck(
     when (action.second) {
       SwipeDirection.LEFT_DELETE -> {
         offsetX.animateTo(-exitDistancePx, tween(durationMillis = 220))
+        latestOnProgress(0f)
         latestOnDelete(currentTop)
       }
 
       SwipeDirection.RIGHT_KEEP -> {
         offsetX.animateTo(exitDistancePx, tween(durationMillis = 220))
+        latestOnProgress(0f)
         latestOnKeep(currentTop)
       }
     }
   }
 
-  val dragProgress = (abs(offsetX.value) / swipeThresholdPx).coerceIn(0f, 1f)
+  val dragProgress = abs(signedProgress)
 
   Box(modifier = modifier.fillMaxSize()) {
     val visibleCount = min(3, photos.size)
@@ -123,22 +135,21 @@ fun SwipeCardDeck(
         val isTop = i == 0
         val scale = when (i) {
           0 -> 1f
-          1 -> 0.95f + dragProgress * 0.05f
-          else -> 0.90f + dragProgress * 0.05f
+          1 -> 0.96f + dragProgress * 0.04f
+          else -> 0.92f + dragProgress * 0.04f
         }
         val translationY = with(density) {
           when (i) {
-            0 -> offsetY.value
-            1 -> (12f - dragProgress * 12f).dp.toPx()
-            else -> (24f - dragProgress * 12f).dp.toPx()
+            0 -> 0f // Steady straight standing swipe with zero vertical wobble
+            1 -> (10f - dragProgress * 10f).dp.toPx()
+            else -> (20f - dragProgress * 10f).dp.toPx()
           }
         }
         val cardAlpha = when (i) {
-          0 -> 1f - (abs(offsetX.value) / (exitDistancePx * 1.15f)).coerceIn(0f, 0.75f)
-          1 -> 0.62f + dragProgress * 0.38f
-          else -> 0.30f + dragProgress * 0.32f
+          0 -> 1f - (abs(offsetX.value) / (exitDistancePx * 1.1f)).coerceIn(0f, 0.8f)
+          1 -> 0.60f + dragProgress * 0.40f
+          else -> 0.28f + dragProgress * 0.32f
         }
-        val rotationDeg = if (isTop) (offsetX.value / swipeThresholdPx) * 10.5f else 0f
 
         val cardModifier = Modifier
           .fillMaxSize()
@@ -147,7 +158,7 @@ fun SwipeCardDeck(
             this.translationY = translationY
             this.scaleX = scale
             this.scaleY = scale
-            this.rotationZ = rotationDeg
+            this.rotationZ = 0f // Straight standing, zero tilt
             this.alpha = cardAlpha
           }
           .then(
@@ -164,20 +175,18 @@ fun SwipeCardDeck(
                 }
                 .pointerInput(item.id) {
                   val velocityTracker = VelocityTracker()
-                  detectDragGestures(
+                  detectHorizontalDragGestures(
                     onDragStart = {
                       crossedThreshold = false
                       velocityTracker.resetTracking()
                     },
-                    onDrag = { change, dragAmount ->
-                      if (isCommitting) return@detectDragGestures
+                    onHorizontalDrag = { change, dragAmount ->
+                      if (isCommitting) return@detectHorizontalDragGestures
                       change.consume()
                       velocityTracker.addPosition(change.uptimeMillis, change.position)
-                      val newX = offsetX.value + dragAmount.x
-                      val newY = offsetY.value + dragAmount.y * 0.18f
+                      val newX = offsetX.value + dragAmount
                       scope.launch {
                         offsetX.snapTo(newX)
-                        offsetY.snapTo(newY)
                       }
                       val nowCrossed = abs(newX) >= swipeThresholdPx
                       if (nowCrossed && !crossedThreshold) {
@@ -188,16 +197,19 @@ fun SwipeCardDeck(
                       }
                     },
                     onDragCancel = {
-                      if (isCommitting) return@detectDragGestures
+                      if (isCommitting) return@detectHorizontalDragGestures
                       scope.launch {
-                        offsetX.animateTo(0f, spring(stiffness = Spring.StiffnessMediumLow, dampingRatio = 0.72f))
-                      }
-                      scope.launch {
-                        offsetY.animateTo(0f, spring(stiffness = Spring.StiffnessMediumLow, dampingRatio = 0.72f))
+                        offsetX.animateTo(
+                          0f,
+                          spring(
+                            stiffness = Spring.StiffnessMedium,
+                            dampingRatio = Spring.DampingRatioNoBouncy,
+                          ),
+                        )
                       }
                     },
                     onDragEnd = {
-                      if (isCommitting) return@detectDragGestures
+                      if (isCommitting) return@detectHorizontalDragGestures
                       val x = offsetX.value
                       val vx = velocityTracker.calculateVelocity().x
                       val isLeftCommit = x <= -swipeThresholdPx || (x <= -flickMinDistancePx && vx <= -650f)
@@ -208,6 +220,7 @@ fun SwipeCardDeck(
                           haptics.performHapticFeedback(HapticFeedbackType.LongPress)
                           scope.launch {
                             offsetX.animateTo(-exitDistancePx, tween(durationMillis = 200))
+                            latestOnProgress(0f)
                             latestOnDelete(item)
                           }
                         }
@@ -217,16 +230,20 @@ fun SwipeCardDeck(
                           haptics.performHapticFeedback(HapticFeedbackType.LongPress)
                           scope.launch {
                             offsetX.animateTo(exitDistancePx, tween(durationMillis = 200))
+                            latestOnProgress(0f)
                             latestOnKeep(item)
                           }
                         }
 
                         else -> {
                           scope.launch {
-                            offsetX.animateTo(0f, spring(stiffness = Spring.StiffnessMediumLow, dampingRatio = 0.72f))
-                          }
-                          scope.launch {
-                            offsetY.animateTo(0f, spring(stiffness = Spring.StiffnessMediumLow, dampingRatio = 0.72f))
+                            offsetX.animateTo(
+                              0f,
+                              spring(
+                                stiffness = Spring.StiffnessMedium,
+                                dampingRatio = Spring.DampingRatioNoBouncy,
+                              ),
+                            )
                           }
                         }
                       }
@@ -257,35 +274,42 @@ private fun PhotoDeckCard(
   modifier: Modifier = Modifier,
 ) {
   val cardShape = RoundedCornerShape(SweepRadius.xl)
-  val deleteAlpha = if (swipeOffsetX < -10f) {
+  val deleteAlpha = if (swipeOffsetX < -6f) {
     (abs(swipeOffsetX) / swipeThresholdPx).coerceIn(0f, 1f)
   } else {
     0f
   }
-  val keepAlpha = if (swipeOffsetX > 10f) {
+  val keepAlpha = if (swipeOffsetX > 6f) {
     (swipeOffsetX / swipeThresholdPx).coerceIn(0f, 1f)
   } else {
     0f
+  }
+
+  val dynamicBorderColor = when {
+    deleteAlpha > 0.05f -> SweepColors.Delete.copy(alpha = 0.25f + 0.65f * deleteAlpha)
+    keepAlpha > 0.05f -> SweepColors.Keep.copy(alpha = 0.25f + 0.65f * keepAlpha)
+    else -> SweepColors.BorderStrong
   }
 
   Box(
     modifier = modifier
       .clip(cardShape)
       .background(SweepColors.Surface)
-      .border(1.dp, SweepColors.BorderStrong, cardShape),
+      .border(1.dp, dynamicBorderColor, cardShape),
   ) {
+    // Fit the full photo inside the screen/card without cropping
     AsyncImage(
       model = photo.contentUriString,
       contentDescription = photo.displayName,
-      contentScale = ContentScale.Crop,
+      contentScale = ContentScale.Fit,
       modifier = Modifier.fillMaxSize(),
     )
 
-    // Subtle top gradient for crisp metadata pill legibility
+    // Subtle top gradient for metadata pills
     Box(
       modifier = Modifier
         .fillMaxWidth()
-        .height(72.dp)
+        .height(68.dp)
         .align(Alignment.TopCenter)
         .background(
           Brush.verticalGradient(
@@ -297,6 +321,7 @@ private fun PhotoDeckCard(
         ),
     )
 
+    // Red fading overlay on left swipe (deleting)
     if (deleteAlpha > 0f) {
       Box(
         modifier = Modifier
@@ -304,7 +329,8 @@ private fun PhotoDeckCard(
           .background(
             Brush.horizontalGradient(
               colors = listOf(
-                SweepColors.Delete.copy(alpha = 0.36f * deleteAlpha),
+                SweepColors.Delete.copy(alpha = 0.44f * deleteAlpha),
+                SweepColors.Delete.copy(alpha = 0.10f * deleteAlpha),
                 Color.Transparent,
               ),
             ),
@@ -312,6 +338,7 @@ private fun PhotoDeckCard(
       )
     }
 
+    // Green fading overlay on right swipe (keeping)
     if (keepAlpha > 0f) {
       Box(
         modifier = Modifier
@@ -320,7 +347,8 @@ private fun PhotoDeckCard(
             Brush.horizontalGradient(
               colors = listOf(
                 Color.Transparent,
-                SweepColors.Keep.copy(alpha = 0.36f * keepAlpha),
+                SweepColors.Keep.copy(alpha = 0.10f * keepAlpha),
+                SweepColors.Keep.copy(alpha = 0.44f * keepAlpha),
               ),
             ),
           ),
@@ -340,29 +368,27 @@ private fun PhotoDeckCard(
       MetadataPill(text = FormatUtils.formatSizeMb(photo.sizeBytes))
     }
 
-    if (deleteAlpha > 0.05f) {
-      SwipeStampBadge(
-        label = "DELETE",
-        color = SweepColors.Delete,
-        modifier = Modifier
-          .align(Alignment.TopStart)
-          .padding(start = SweepSpacing.lg, top = 56.dp)
-          .alpha(deleteAlpha),
+    // Fading Trash Can icon when deleting
+    if (deleteAlpha > 0.02f) {
+      FadingSwipeIcon(
+        iconRes = PhosphorIcons.TrashFill,
+        tint = SweepColors.Delete,
+        progress = deleteAlpha,
+        modifier = Modifier.align(Alignment.Center),
       )
     }
 
-    if (keepAlpha > 0.05f) {
-      SwipeStampBadge(
-        label = "KEEP",
-        color = SweepColors.Keep,
-        modifier = Modifier
-          .align(Alignment.TopEnd)
-          .padding(end = SweepSpacing.lg, top = 56.dp)
-          .alpha(keepAlpha),
+    // Fading Lock icon when keeping
+    if (keepAlpha > 0.02f) {
+      FadingSwipeIcon(
+        iconRes = PhosphorIcons.LockFill,
+        tint = SweepColors.Keep,
+        progress = keepAlpha,
+        modifier = Modifier.align(Alignment.Center),
       )
     }
 
-    // Bottom scrim
+    // Bottom info scrim
     Box(
       modifier = Modifier
         .fillMaxWidth()
@@ -379,7 +405,7 @@ private fun PhotoDeckCard(
         .padding(
           start = SweepSpacing.lg,
           end = SweepSpacing.lg,
-          top = 40.dp,
+          top = 36.dp,
           bottom = SweepSpacing.lg,
         ),
     ) {
@@ -415,6 +441,36 @@ private fun PhotoDeckCard(
 }
 
 @Composable
+private fun FadingSwipeIcon(
+  @DrawableRes iconRes: Int,
+  tint: Color,
+  progress: Float,
+  modifier: Modifier = Modifier,
+) {
+  val iconScale = 0.78f + progress * 0.22f
+  Box(
+    modifier = modifier
+      .size(84.dp)
+      .graphicsLayer {
+        scaleX = iconScale
+        scaleY = iconScale
+      }
+      .alpha(progress)
+      .clip(CircleShape)
+      .background(SweepColors.PillDark)
+      .border(1.5.dp, tint.copy(alpha = 0.75f), CircleShape),
+    contentAlignment = Alignment.Center,
+  ) {
+    PhIcon(
+      resId = iconRes,
+      contentDescription = null,
+      tint = tint,
+      size = 38.dp,
+    )
+  }
+}
+
+@Composable
 private fun MetadataPill(
   text: String,
   modifier: Modifier = Modifier,
@@ -429,25 +485,5 @@ private fun MetadataPill(
       .background(SweepColors.PillDark)
       .border(1.dp, SweepColors.BorderStrong, RoundedCornerShape(SweepRadius.pill))
       .padding(horizontal = SweepSpacing.md, vertical = SweepSpacing.xs),
-  )
-}
-
-@Composable
-private fun SwipeStampBadge(
-  label: String,
-  color: Color,
-  modifier: Modifier = Modifier,
-) {
-  Text(
-    text = label,
-    color = color,
-    fontSize = 12.sp,
-    fontWeight = FontWeight.Bold,
-    letterSpacing = 1.2.sp,
-    modifier = modifier
-      .clip(RoundedCornerShape(SweepRadius.pill))
-      .background(SweepColors.PillDark)
-      .border(1.5.dp, color.copy(alpha = 0.85f), RoundedCornerShape(SweepRadius.pill))
-      .padding(horizontal = SweepSpacing.lg, vertical = SweepSpacing.sm),
   )
 }

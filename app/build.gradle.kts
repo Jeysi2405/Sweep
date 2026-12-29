@@ -5,8 +5,8 @@ plugins {
   alias(libs.plugins.compose.compiler)
 }
 
-val appVersionCode = (findProperty("appVersionCode") as String?)?.toIntOrNull() ?: 3
-val appVersionName = (findProperty("appVersionName") as String?) ?: "1.1.4"
+val appVersionCode = (findProperty("appVersionCode") as String?)?.toIntOrNull() ?: 4
+val appVersionName = (findProperty("appVersionName") as String?) ?: "1.2.1"
 
 val keystorePropertiesFile = rootProject.file("keystore.properties")
 val keystoreProperties = Properties().apply {

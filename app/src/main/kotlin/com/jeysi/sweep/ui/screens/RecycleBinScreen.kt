@@ -11,10 +11,13 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.asPaddingValues
 import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -39,6 +42,8 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.shadow
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
@@ -73,18 +78,15 @@ fun RecycleBinScreen(
 ) {
   var showConfirmDialog by remember { mutableStateOf(false) }
   var previewPhoto by remember { mutableStateOf<PhotoItem?>(null) }
+  val navBarBottom = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
 
-  Column(
-    modifier = modifier
-      .fillMaxSize()
-      .navigationBarsPadding()
-      .padding(bottom = SweepSize.floatingNavClearance),
-  ) {
+  Box(modifier = modifier.fillMaxSize()) {
     if (binPhotos.isEmpty()) {
       Box(
         modifier = Modifier
-          .fillMaxWidth()
-          .weight(1f)
+          .fillMaxSize()
+          .navigationBarsPadding()
+          .padding(bottom = SweepSize.floatingNavClearance)
           .padding(SweepSpacing.xl),
         contentAlignment = Alignment.Center,
       ) {
@@ -128,237 +130,244 @@ fun RecycleBinScreen(
         }
       }
     } else {
-      if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R && !hasAllFilesAccess) {
-        Row(
-          modifier = Modifier
-            .fillMaxWidth()
-            .padding(horizontal = SweepSpacing.lg, vertical = SweepSpacing.xs)
-            .clip(RoundedCornerShape(SweepRadius.lg))
-            .background(SweepColors.SurfaceElevated)
-            .border(1.dp, SweepColors.BorderStrong, RoundedCornerShape(SweepRadius.lg))
-            .padding(horizontal = SweepSpacing.md, vertical = SweepSpacing.sm),
-          horizontalArrangement = Arrangement.SpaceBetween,
-          verticalAlignment = Alignment.CenterVertically,
-        ) {
-          Text(
-            text = "All Files Access off",
-            color = SweepColors.InkMuted,
-            fontSize = 12.sp,
-            fontWeight = FontWeight.Medium,
-          )
-          Text(
-            text = "Enable",
-            color = SweepColors.Accent,
-            fontSize = 12.sp,
-            fontWeight = FontWeight.SemiBold,
-            modifier = Modifier
-              .clip(RoundedCornerShape(SweepRadius.pill))
-              .background(SweepColors.AccentWash)
-              .clickable(onClick = onEnableAllFilesAccess)
-              .padding(horizontal = SweepSpacing.md, vertical = SweepSpacing.xs),
-          )
-        }
-      }
-
-      if (binPhotos.size > 1 && !isDeleting) {
-        Row(
-          modifier = Modifier
-            .fillMaxWidth()
-            .padding(horizontal = SweepSpacing.lg, vertical = SweepSpacing.xs),
-          horizontalArrangement = Arrangement.End,
-          verticalAlignment = Alignment.CenterVertically,
-        ) {
+      Column(modifier = Modifier.fillMaxSize()) {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R && !hasAllFilesAccess) {
           Row(
             modifier = Modifier
-              .clip(RoundedCornerShape(SweepRadius.pill))
-              .background(SweepColors.KeepWash)
-              .border(1.dp, SweepColors.KeepBorder, RoundedCornerShape(SweepRadius.pill))
-              .clickable(onClick = onRestoreAll)
-              .padding(horizontal = SweepSpacing.md, vertical = SweepSpacing.xs),
+              .fillMaxWidth()
+              .padding(horizontal = SweepSpacing.lg, vertical = SweepSpacing.xs)
+              .clip(RoundedCornerShape(SweepRadius.lg))
+              .background(SweepColors.SurfaceElevated)
+              .border(1.dp, SweepColors.BorderStrong, RoundedCornerShape(SweepRadius.lg))
+              .padding(horizontal = SweepSpacing.md, vertical = SweepSpacing.sm),
+            horizontalArrangement = Arrangement.SpaceBetween,
             verticalAlignment = Alignment.CenterVertically,
           ) {
-            PhIcon(
-              resId = PhosphorIcons.UndoRegular,
-              contentDescription = null,
-              tint = SweepColors.Keep,
-              size = SweepSize.iconSm,
-            )
-            Spacer(modifier = Modifier.width(SweepSpacing.xs))
             Text(
-              text = "Restore All",
-              color = SweepColors.Keep,
+              text = "All Files Access off",
+              color = SweepColors.InkMuted,
+              fontSize = 12.sp,
+              fontWeight = FontWeight.Medium,
+            )
+            Text(
+              text = "Enable",
+              color = SweepColors.Accent,
               fontSize = 12.sp,
               fontWeight = FontWeight.SemiBold,
+              modifier = Modifier
+                .clip(RoundedCornerShape(SweepRadius.pill))
+                .background(SweepColors.AccentWash)
+                .clickable(onClick = onEnableAllFilesAccess)
+                .padding(horizontal = SweepSpacing.md, vertical = SweepSpacing.xs),
             )
           }
         }
-      }
 
-      LazyVerticalGrid(
-        columns = GridCells.Fixed(2),
-        contentPadding = PaddingValues(
-          start = SweepSpacing.lg,
-          top = SweepSpacing.sm,
-          end = SweepSpacing.lg,
-          bottom = SweepSpacing.md,
-        ),
-        horizontalArrangement = Arrangement.spacedBy(SweepSpacing.md),
-        verticalArrangement = Arrangement.spacedBy(SweepSpacing.md),
-        modifier = Modifier
-          .fillMaxWidth()
-          .weight(1f),
-      ) {
-        items(binPhotos, key = { it.id }) { photo ->
-          Column(
-            modifier = Modifier
-              .clip(RoundedCornerShape(SweepRadius.lg))
-              .background(SweepColors.Surface)
-              .border(1.dp, SweepColors.Border, RoundedCornerShape(SweepRadius.lg)),
-          ) {
-            Box(
-              modifier = Modifier
-                .fillMaxWidth()
-                .aspectRatio(1.1f)
-                .background(SweepColors.SurfaceElevated)
-                .clickable(enabled = !isDeleting) { previewPhoto = photo },
-            ) {
-              AsyncImage(
-                model = photo.contentUriString,
-                contentDescription = photo.displayName,
-                contentScale = ContentScale.Crop,
-                modifier = Modifier.fillMaxSize(),
-              )
-              Text(
-                text = FormatUtils.formatSizeMb(photo.sizeBytes),
-                style = SweepText.tabular(size = 11.sp, weight = FontWeight.SemiBold, color = SweepColors.Ink),
-                modifier = Modifier
-                  .align(Alignment.BottomEnd)
-                  .padding(SweepSpacing.sm)
-                  .clip(RoundedCornerShape(SweepRadius.sm))
-                  .background(SweepColors.PillDark)
-                  .padding(horizontal = SweepSpacing.sm, vertical = SweepSpacing.xs),
-              )
-            }
-
+        // Full-bleed edge-to-edge grid scrolling smoothly behind the dual floating bars
+        LazyVerticalGrid(
+          columns = GridCells.Fixed(2),
+          contentPadding = PaddingValues(
+            start = SweepSpacing.lg,
+            top = SweepSpacing.sm,
+            end = SweepSpacing.lg,
+            bottom = navBarBottom + 168.dp,
+          ),
+          horizontalArrangement = Arrangement.spacedBy(SweepSpacing.md),
+          verticalArrangement = Arrangement.spacedBy(SweepSpacing.md),
+          modifier = Modifier
+            .fillMaxWidth()
+            .weight(1f),
+        ) {
+          items(binPhotos, key = { it.id }) { photo ->
             Column(
-              modifier = Modifier.padding(SweepSpacing.md),
-              verticalArrangement = Arrangement.spacedBy(SweepSpacing.sm),
+              modifier = Modifier
+                .clip(RoundedCornerShape(SweepRadius.lg))
+                .background(SweepColors.Surface)
+                .border(1.dp, SweepColors.Border, RoundedCornerShape(SweepRadius.lg)),
             ) {
-              Text(
-                text = photo.displayName,
-                color = SweepColors.Ink,
-                fontSize = 12.sp,
-                fontWeight = FontWeight.Medium,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-              )
-              Row(
+              Box(
                 modifier = Modifier
                   .fillMaxWidth()
-                  .height(SweepSize.compactButton)
-                  .clip(RoundedCornerShape(SweepRadius.md))
-                  .background(SweepColors.KeepWash)
-                  .border(1.dp, SweepColors.KeepBorder, RoundedCornerShape(SweepRadius.md))
-                  .clickable(enabled = !isDeleting) { onRestorePhoto(photo) },
-                horizontalArrangement = Arrangement.Center,
-                verticalAlignment = Alignment.CenterVertically,
+                  .aspectRatio(1.1f)
+                  .background(SweepColors.SurfaceElevated)
+                  .clickable(enabled = !isDeleting) { previewPhoto = photo },
               ) {
-                PhIcon(
-                  resId = PhosphorIcons.UndoRegular,
-                  contentDescription = null,
-                  tint = SweepColors.Keep,
-                  size = SweepSize.iconSm,
+                AsyncImage(
+                  model = photo.contentUriString,
+                  contentDescription = photo.displayName,
+                  contentScale = ContentScale.Crop,
+                  modifier = Modifier.fillMaxSize(),
                 )
-                Spacer(modifier = Modifier.width(SweepSpacing.xs))
                 Text(
-                  text = "Restore",
-                  color = SweepColors.Keep,
-                  fontSize = 12.sp,
-                  fontWeight = FontWeight.SemiBold,
+                  text = FormatUtils.formatSizeMb(photo.sizeBytes),
+                  style = SweepText.tabular(size = 11.sp, weight = FontWeight.SemiBold, color = SweepColors.Ink),
+                  modifier = Modifier
+                    .align(Alignment.BottomEnd)
+                    .padding(SweepSpacing.sm)
+                    .clip(RoundedCornerShape(SweepRadius.sm))
+                    .background(SweepColors.PillDark)
+                    .padding(horizontal = SweepSpacing.sm, vertical = SweepSpacing.xs),
                 )
+              }
+
+              Column(
+                modifier = Modifier.padding(SweepSpacing.md),
+                verticalArrangement = Arrangement.spacedBy(SweepSpacing.sm),
+              ) {
+                Text(
+                  text = photo.displayName,
+                  color = SweepColors.Ink,
+                  fontSize = 12.sp,
+                  fontWeight = FontWeight.Medium,
+                  maxLines = 1,
+                  overflow = TextOverflow.Ellipsis,
+                )
+                Row(
+                  modifier = Modifier
+                    .fillMaxWidth()
+                    .height(SweepSize.compactButton)
+                    .clip(RoundedCornerShape(SweepRadius.md))
+                    .background(SweepColors.KeepWash)
+                    .border(1.dp, SweepColors.KeepBorder, RoundedCornerShape(SweepRadius.md))
+                    .clickable(enabled = !isDeleting) { onRestorePhoto(photo) },
+                  horizontalArrangement = Arrangement.Center,
+                  verticalAlignment = Alignment.CenterVertically,
+                ) {
+                  PhIcon(
+                    resId = PhosphorIcons.UndoRegular,
+                    contentDescription = null,
+                    tint = SweepColors.Keep,
+                    size = SweepSize.iconSm,
+                  )
+                  Spacer(modifier = Modifier.width(SweepSpacing.xs))
+                  Text(
+                    text = "Restore",
+                    color = SweepColors.Keep,
+                    fontSize = 12.sp,
+                    fontWeight = FontWeight.SemiBold,
+                  )
+                }
               }
             }
           }
         }
       }
 
-      // Floating action card sitting cleanly above the floating nav bar
-      Column(
+      // Secondary floating pill bar (Restore + Delete) directly above the main floating nav bar
+      val capsuleShape = RoundedCornerShape(SweepRadius.pill)
+      Box(
         modifier = Modifier
+          .align(Alignment.BottomCenter)
+          .navigationBarsPadding()
+          .padding(start = SweepSpacing.xl, end = SweepSpacing.xl, bottom = 80.dp)
           .fillMaxWidth()
-          .padding(horizontal = SweepSpacing.lg)
-          .clip(RoundedCornerShape(SweepRadius.lg))
-          .background(SweepColors.Surface)
-          .border(1.dp, SweepColors.BorderStrong, RoundedCornerShape(SweepRadius.lg))
-          .padding(SweepSpacing.md),
+          .height(56.dp)
+          .shadow(
+            elevation = 16.dp,
+            shape = capsuleShape,
+            ambientColor = Color.Black,
+            spotColor = Color.Black,
+          )
+          .clip(capsuleShape)
+          .background(SweepColors.SurfaceFloating)
+          .border(1.dp, SweepColors.BorderStrong, capsuleShape)
+          .padding(SweepSpacing.xs),
+        contentAlignment = Alignment.Center,
       ) {
         if (isDeleting) {
-          Row(
-            modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.SpaceBetween,
-          ) {
-            Text(
-              text = "Deleting",
-              color = SweepColors.Ink,
-              fontSize = 14.sp,
-              fontWeight = FontWeight.SemiBold,
-            )
-            Text(
-              text = "$deleteProgressCompleted / $deleteProgressTotal",
-              style = SweepText.tabular(size = 12.sp, weight = FontWeight.Medium, color = SweepColors.InkMuted),
-            )
-          }
-          Spacer(modifier = Modifier.height(SweepSpacing.sm))
-          val progress = if (deleteProgressTotal > 0) {
-            deleteProgressCompleted.toFloat() / deleteProgressTotal.toFloat()
-          } else {
-            0f
-          }
-          LinearProgressIndicator(
-            progress = { progress.coerceIn(0f, 1f) },
-            color = SweepColors.Delete,
-            trackColor = SweepColors.SurfaceElevated,
+          Column(
             modifier = Modifier
               .fillMaxWidth()
-              .height(SweepSpacing.sm)
-              .clip(RoundedCornerShape(SweepRadius.pill)),
-          )
-        } else {
-          Row(
-            modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.SpaceBetween,
-            verticalAlignment = Alignment.CenterVertically,
+              .padding(horizontal = SweepSpacing.md),
+            verticalArrangement = Arrangement.spacedBy(SweepSpacing.xs),
           ) {
-            Column(modifier = Modifier.padding(start = SweepSpacing.xs)) {
+            Row(
+              modifier = Modifier.fillMaxWidth(),
+              horizontalArrangement = Arrangement.SpaceBetween,
+            ) {
               Text(
-                text = FormatUtils.formatSizeMb(binTotalBytes),
-                style = SweepText.tabular(size = 16.sp, weight = FontWeight.Bold, color = SweepColors.Ink),
+                text = "Deleting",
+                color = SweepColors.Ink,
+                fontSize = 12.sp,
+                fontWeight = FontWeight.SemiBold,
               )
               Text(
-                text = "${binPhotos.size} ${if (binPhotos.size == 1) "photo" else "photos"}",
-                style = SweepText.tabular(size = 12.sp, weight = FontWeight.Normal, color = SweepColors.InkMuted),
+                text = "$deleteProgressCompleted / $deleteProgressTotal",
+                style = SweepText.tabular(size = 12.sp, weight = FontWeight.Medium, color = SweepColors.InkMuted),
               )
             }
-            Button(
-              onClick = { showConfirmDialog = true },
-              colors = ButtonDefaults.buttonColors(
-                containerColor = SweepColors.Delete,
-                contentColor = SweepColors.Background,
-              ),
-              shape = RoundedCornerShape(SweepRadius.md),
-              modifier = Modifier.height(SweepSize.touchMin),
+            val progress = if (deleteProgressTotal > 0) {
+              deleteProgressCompleted.toFloat() / deleteProgressTotal.toFloat()
+            } else {
+              0f
+            }
+            LinearProgressIndicator(
+              progress = { progress.coerceIn(0f, 1f) },
+              color = SweepColors.Delete,
+              trackColor = SweepColors.SurfacePressed,
+              modifier = Modifier
+                .fillMaxWidth()
+                .height(6.dp)
+                .clip(RoundedCornerShape(SweepRadius.pill)),
+            )
+          }
+        } else {
+          Row(
+            modifier = Modifier.fillMaxSize(),
+            horizontalArrangement = Arrangement.spacedBy(SweepSpacing.xs),
+            verticalAlignment = Alignment.CenterVertically,
+          ) {
+            Row(
+              modifier = Modifier
+                .weight(1f)
+                .height(SweepSize.touchMin)
+                .clip(RoundedCornerShape(SweepRadius.pill))
+                .background(SweepColors.KeepWash)
+                .border(1.dp, SweepColors.KeepBorder, RoundedCornerShape(SweepRadius.pill))
+                .clickable(onClick = onRestoreAll)
+                .padding(horizontal = SweepSpacing.md),
+              horizontalArrangement = Arrangement.Center,
+              verticalAlignment = Alignment.CenterVertically,
+            ) {
+              PhIcon(
+                resId = PhosphorIcons.UndoRegular,
+                contentDescription = "Restore",
+                tint = SweepColors.Keep,
+                size = SweepSize.iconSm,
+              )
+              Spacer(modifier = Modifier.width(SweepSpacing.xs))
+              Text(
+                text = "Restore",
+                color = SweepColors.Keep,
+                fontSize = 12.sp,
+                fontWeight = FontWeight.SemiBold,
+                maxLines = 1,
+              )
+            }
+
+            Row(
+              modifier = Modifier
+                .weight(1.35f)
+                .height(SweepSize.touchMin)
+                .clip(RoundedCornerShape(SweepRadius.pill))
+                .background(SweepColors.Delete)
+                .clickable { showConfirmDialog = true }
+                .padding(horizontal = SweepSpacing.md),
+              horizontalArrangement = Arrangement.Center,
+              verticalAlignment = Alignment.CenterVertically,
             ) {
               PhIcon(
                 resId = PhosphorIcons.TrashFill,
-                contentDescription = null,
+                contentDescription = "Delete",
                 tint = SweepColors.Background,
                 size = SweepSize.iconSm,
               )
-              Spacer(modifier = Modifier.width(SweepSpacing.sm))
+              Spacer(modifier = Modifier.width(SweepSpacing.xs))
               Text(
-                text = "Delete All",
-                fontWeight = FontWeight.Bold,
-                fontSize = 14.sp,
+                text = "Delete (${FormatUtils.formatSizeMb(binTotalBytes)})",
+                style = SweepText.tabular(size = 12.sp, weight = FontWeight.Bold, color = SweepColors.Background),
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
               )
             }
           }

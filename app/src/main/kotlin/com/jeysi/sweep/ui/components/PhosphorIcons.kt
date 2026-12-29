@@ -19,8 +19,9 @@ object PhosphorIcons {
   @DrawableRes val ImagesFill = R.drawable.ph_images_fill
   @DrawableRes val TrashRegular = R.drawable.ph_trash_regular
   @DrawableRes val TrashFill = R.drawable.ph_trash_fill
-  @DrawableRes val ChartBarRegular = R.drawable.ph_chart_bar_regular
-  @DrawableRes val ChartBarFill = R.drawable.ph_chart_bar_fill
+  @DrawableRes val GearRegular = R.drawable.ph_gear_regular
+  @DrawableRes val GearFill = R.drawable.ph_gear_fill
+  @DrawableRes val LockFill = R.drawable.ph_lock_fill
   @DrawableRes val ArrowLeftRegular = R.drawable.ph_arrow_left_regular
   @DrawableRes val XRegular = R.drawable.ph_x_regular
   @DrawableRes val CheckRegular = R.drawable.ph_check_regular

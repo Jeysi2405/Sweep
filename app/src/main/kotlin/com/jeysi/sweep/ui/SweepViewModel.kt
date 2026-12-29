@@ -75,8 +75,6 @@ data class SweepUiState(
 }
 
 sealed interface SweepEffect {
-  data object TriggerConfetti : SweepEffect
-  data class TriggerDeleteShatter(val intense: Boolean = false) : SweepEffect
   data class ShowToast(val message: String) : SweepEffect
   data class LaunchFallbackDelete(
     val intentSender: IntentSender,
@@ -198,7 +196,6 @@ class SweepViewModel(
       ),
     )
     recomputeState()
-    _effects.tryEmit(SweepEffect.TriggerDeleteShatter(intense = false))
   }
 
   fun swipeRightKeep(photo: PhotoItem) {
@@ -214,7 +211,6 @@ class SweepViewModel(
       ),
     )
     recomputeState()
-    _effects.tryEmit(SweepEffect.TriggerConfetti)
   }
 
   fun undoLastSwipe() {
@@ -264,7 +260,6 @@ class SweepViewModel(
     stateStore.setDecision(photo.id, DecisionStatus.BIN)
     undoStack.removeAll { it.photoId == photo.id }
     recomputeState()
-    _effects.tryEmit(SweepEffect.TriggerDeleteShatter(intense = false))
     _effects.tryEmit(SweepEffect.ShowToast("Moved to Bin"))
   }
 
@@ -305,7 +300,6 @@ class SweepViewModel(
       recomputeState()
 
       if (result.deletedPhotos.isNotEmpty()) {
-        _effects.tryEmit(SweepEffect.TriggerDeleteShatter(intense = true))
         val count = result.deletedPhotos.size
         val sizeText = FormatUtils.formatSizeMb(result.freedBytes)
         _effects.tryEmit(
@@ -339,7 +333,6 @@ class SweepViewModel(
     allPhotos = allPhotos.filterNot { it.id in deletedIds }
     _uiState.value = _uiState.value.copy(lifetimeStats = stateStore.getLifetimeStats())
     recomputeState()
-    _effects.tryEmit(SweepEffect.TriggerDeleteShatter(intense = true))
     _effects.tryEmit(
       SweepEffect.ShowToast("Deleted ${photos.size} (${FormatUtils.formatSizeMb(freed)})"),
     )

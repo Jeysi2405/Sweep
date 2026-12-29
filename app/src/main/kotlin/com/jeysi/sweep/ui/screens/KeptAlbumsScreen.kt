@@ -10,10 +10,13 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.asPaddingValues
 import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -62,21 +65,21 @@ fun KeptAlbumsScreen(
   modifier: Modifier = Modifier,
 ) {
   var previewPhoto by remember { mutableStateOf<PhotoItem?>(null) }
+  val navBarBottom = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
 
   if (openedAlbum != null) {
+    // Full-bleed edge-to-edge grid so photos visibly scroll underneath the literal floating nav bar
     LazyVerticalGrid(
       columns = GridCells.Fixed(3),
       contentPadding = PaddingValues(
         start = SweepSpacing.md,
         top = SweepSpacing.sm,
         end = SweepSpacing.md,
-        bottom = 112.dp,
+        bottom = navBarBottom + 104.dp,
       ),
       horizontalArrangement = Arrangement.spacedBy(SweepSpacing.sm),
       verticalArrangement = Arrangement.spacedBy(SweepSpacing.sm),
-      modifier = modifier
-        .fillMaxSize()
-        .navigationBarsPadding(),
+      modifier = modifier.fillMaxSize(),
     ) {
       items(openedAlbum.photos, key = { it.id }) { photo ->
         Box(
@@ -161,13 +164,11 @@ fun KeptAlbumsScreen(
         start = SweepSpacing.lg,
         top = SweepSpacing.sm,
         end = SweepSpacing.lg,
-        bottom = 112.dp,
+        bottom = navBarBottom + 104.dp,
       ),
       horizontalArrangement = Arrangement.spacedBy(SweepSpacing.md),
       verticalArrangement = Arrangement.spacedBy(SweepSpacing.md),
-      modifier = modifier
-        .fillMaxSize()
-        .navigationBarsPadding(),
+      modifier = modifier.fillMaxSize(),
     ) {
       items(albums, key = { it.bucketId ?: Long.MIN_VALUE }) { album ->
         val isAllKept = album.bucketId == null
