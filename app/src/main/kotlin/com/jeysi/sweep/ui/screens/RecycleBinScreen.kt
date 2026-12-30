@@ -22,11 +22,11 @@ import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBars
-import androidx.compose.foundation.lazy.grid.GridCells
-import androidx.compose.foundation.lazy.grid.GridItemSpan
-import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
-import androidx.compose.foundation.lazy.grid.items
-import androidx.compose.foundation.lazy.grid.rememberLazyGridState
+import androidx.compose.foundation.lazy.staggeredgrid.LazyVerticalStaggeredGrid
+import androidx.compose.foundation.lazy.staggeredgrid.StaggeredGridCells
+import androidx.compose.foundation.lazy.staggeredgrid.StaggeredGridItemSpan
+import androidx.compose.foundation.lazy.staggeredgrid.items
+import androidx.compose.foundation.lazy.staggeredgrid.rememberLazyStaggeredGridState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.AlertDialog
@@ -38,6 +38,7 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
@@ -47,6 +48,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
@@ -54,13 +56,18 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import coil.compose.AsyncImage
+import coil.request.ImageRequest
+import coil.size.Precision
 import com.jeysi.sweep.data.model.FormatUtils
 import com.jeysi.sweep.data.model.PhotoItem
+import com.jeysi.sweep.ui.components.AdaptivePhotoPill
+import com.jeysi.sweep.ui.components.AnimatedCounterText
 import com.jeysi.sweep.ui.components.PhIcon
 import com.jeysi.sweep.ui.components.PhosphorIcons
 import com.jeysi.sweep.ui.components.PhotoPreviewDialog
 import com.jeysi.sweep.ui.components.SelectionCheckBadge
-import com.jeysi.sweep.ui.components.photoGridDragSelect
+import com.jeysi.sweep.ui.components.photoStaggeredGridDragSelect
+import com.jeysi.sweep.ui.components.rememberPhotoContrast
 import com.jeysi.sweep.ui.components.rememberSelectionScale
 import com.jeysi.sweep.ui.theme.SweepColors
 import com.jeysi.sweep.ui.theme.SweepRadius
@@ -88,6 +95,7 @@ fun RecycleBinScreen(
   onGoToSwipe: () -> Unit,
   modifier: Modifier = Modifier,
 ) {
+  val context = LocalContext.current
   val haptics = LocalHapticFeedback.current
   var showConfirmDialog by remember { mutableStateOf(false) }
   var showRestoreDialog by remember { mutableStateOf(false) }
@@ -153,12 +161,12 @@ fun RecycleBinScreen(
         }
       }
     } else {
-      val gridState = rememberLazyGridState()
+      val gridState = rememberLazyStaggeredGridState()
       val itemIds = remember(binPhotos) { binPhotos.map { it.id } }
 
-      LazyVerticalGrid(
+      LazyVerticalStaggeredGrid(
         state = gridState,
-        columns = GridCells.Fixed(2),
+        columns = StaggeredGridCells.Fixed(2),
         contentPadding = PaddingValues(
           start = SweepSpacing.lg,
           top = statusBarTop + topInset + SweepSpacing.sm,
@@ -166,10 +174,10 @@ fun RecycleBinScreen(
           bottom = navBarBottom + 156.dp,
         ),
         horizontalArrangement = Arrangement.spacedBy(SweepSpacing.md),
-        verticalArrangement = Arrangement.spacedBy(SweepSpacing.md),
+        verticalItemSpacing = SweepSpacing.md,
         modifier = Modifier
           .fillMaxSize()
-          .photoGridDragSelect(
+          .photoStaggeredGridDragSelect(
             gridState = gridState,
             itemIds = itemIds,
             selectedIds = selectedIds,
@@ -179,7 +187,7 @@ fun RecycleBinScreen(
           ),
       ) {
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R && !hasAllFilesAccess) {
-          item(key = "all_files_banner", span = { GridItemSpan(2) }) {
+          item(key = "all_files_banner", span = StaggeredGridItemSpan.FullLine) {
             Row(
               modifier = Modifier
                 .fillMaxWidth()
@@ -214,6 +222,27 @@ fun RecycleBinScreen(
         items(binPhotos, key = { it.id }) { photo ->
           val isSelected = photo.id in selectedIds
           val scale = rememberSelectionScale(isSelected)
+          val contrast = rememberPhotoContrast(photo)
+
+          val initialAspect = if (photo.width > 0 && photo.height > 0) {
+            photo.width.toFloat() / photo.height.toFloat()
+          } else {
+            0f
+          }
+          var resolvedAspect by remember(photo.id, photo.width, photo.height) {
+            mutableFloatStateOf(initialAspect)
+          }
+          val displayAspect = (if (resolvedAspect > 0f) resolvedAspect else 1f).coerceIn(0.45f, 2.2f)
+
+          val imageRequest = remember(photo.id, photo.contentUriString) {
+            ImageRequest.Builder(context)
+              .data(photo.contentUriString)
+              .size(720)
+              .precision(Precision.INEXACT)
+              .crossfade(false)
+              .build()
+          }
+
           Column(
             modifier = Modifier
               .graphicsLayer {
@@ -231,8 +260,7 @@ fun RecycleBinScreen(
             Box(
               modifier = Modifier
                 .fillMaxWidth()
-                .aspectRatio(1.1f)
-                .background(SweepColors.PhotoFrameBg)
+                .aspectRatio(displayAspect)
                 .clickable(enabled = !isDeleting) {
                   if (inSelectionMode) {
                     haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
@@ -244,9 +272,17 @@ fun RecycleBinScreen(
                 },
             ) {
               AsyncImage(
-                model = photo.contentUriString,
+                model = imageRequest,
                 contentDescription = photo.displayName,
-                contentScale = ContentScale.Fit,
+                contentScale = ContentScale.Crop,
+                onSuccess = { state ->
+                  if (resolvedAspect <= 0f) {
+                    val s = state.painter.intrinsicSize
+                    if (s.width > 0f && s.height > 0f) {
+                      resolvedAspect = s.width / s.height
+                    }
+                  }
+                },
                 modifier = Modifier.fillMaxSize(),
               )
               if (inSelectionMode) {
@@ -257,15 +293,16 @@ fun RecycleBinScreen(
                     .padding(SweepSpacing.sm),
                 )
               }
-              Text(
+              AdaptivePhotoPill(
                 text = FormatUtils.formatSizeMb(photo.sizeBytes),
-                style = SweepText.tabular(size = 11.sp, weight = FontWeight.SemiBold, color = SweepColors.Ink),
+                isLightBackground = contrast.bottomEndLight,
+                fontSize = 11.sp,
+                horizontalPadding = SweepSpacing.sm,
+                verticalPadding = 3.dp,
+                cornerRadius = SweepRadius.sm,
                 modifier = Modifier
                   .align(Alignment.BottomEnd)
-                  .padding(SweepSpacing.sm)
-                  .clip(RoundedCornerShape(SweepRadius.sm))
-                  .background(SweepColors.PillDark)
-                  .padding(horizontal = SweepSpacing.sm, vertical = SweepSpacing.xs),
+                  .padding(SweepSpacing.sm),
               )
             }
 
@@ -324,6 +361,7 @@ fun RecycleBinScreen(
             Row(
               modifier = Modifier.fillMaxWidth(),
               horizontalArrangement = Arrangement.SpaceBetween,
+              verticalAlignment = Alignment.CenterVertically,
             ) {
               Text(
                 text = "Deleting",
@@ -331,10 +369,20 @@ fun RecycleBinScreen(
                 fontSize = 12.sp,
                 fontWeight = FontWeight.SemiBold,
               )
-              Text(
-                text = "$deleteProgressCompleted / $deleteProgressTotal",
-                style = SweepText.tabular(size = 12.sp, weight = FontWeight.Medium, color = SweepColors.InkMuted),
-              )
+              Row(verticalAlignment = Alignment.CenterVertically) {
+                AnimatedCounterText(
+                  count = deleteProgressCompleted,
+                  style = SweepText.tabular(size = 12.sp, weight = FontWeight.Medium, color = SweepColors.InkMuted),
+                )
+                Text(
+                  text = " / ",
+                  style = SweepText.tabular(size = 12.sp, weight = FontWeight.Medium, color = SweepColors.InkMuted),
+                )
+                AnimatedCounterText(
+                  count = deleteProgressTotal,
+                  style = SweepText.tabular(size = 12.sp, weight = FontWeight.Medium, color = SweepColors.InkMuted),
+                )
+              }
             }
             val progress = if (deleteProgressTotal > 0) {
               deleteProgressCompleted.toFloat() / deleteProgressTotal.toFloat()

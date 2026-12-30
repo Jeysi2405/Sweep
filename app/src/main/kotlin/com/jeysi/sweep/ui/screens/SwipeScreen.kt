@@ -12,7 +12,6 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.asPaddingValues
-import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -39,6 +38,9 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
@@ -49,6 +51,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.jeysi.sweep.data.model.PhotoItem
 import com.jeysi.sweep.ui.SweepUiState
+import com.jeysi.sweep.ui.components.AnimatedCounterText
 import com.jeysi.sweep.ui.components.PhIcon
 import com.jeysi.sweep.ui.components.PhosphorIcons
 import com.jeysi.sweep.ui.components.PhotoPreviewDialog
@@ -79,7 +82,8 @@ fun SwipeScreen(
   var previewPhoto by remember { mutableStateOf<PhotoItem?>(null) }
   var actionCounter by remember { mutableIntStateOf(0) }
   var programmaticAction by remember { mutableStateOf<Pair<Int, SwipeDirection>?>(null) }
-  var swipeProgress by remember { mutableFloatStateOf(0f) }
+  // Read ONLY inside drawBehind so dragging causes ZERO recompositions of SwipeScreen
+  val swipeProgressState = remember { mutableFloatStateOf(0f) }
 
   Box(modifier = modifier.fillMaxSize()) {
     when {
@@ -146,53 +150,55 @@ fun SwipeScreen(
         ) {
           SwipeCardDeck(
             photos = uiState.deckPhotos,
+            swipeProgressState = swipeProgressState,
             onSwipeLeftDelete = onSwipeLeftDelete,
             onSwipeRightKeep = onSwipeRightKeep,
             onTopCardNeedsDimensions = onProbeTopDimensions,
             onCardTap = { previewPhoto = it },
-            onSwipeProgressChanged = { swipeProgress = it },
             programmaticAction = programmaticAction,
             modifier = Modifier.fillMaxSize(),
           )
         }
 
-        // Screen-edge red fading color when swiping left toward the edge
-        if (swipeProgress < -0.02f) {
-          val intensity = abs(swipeProgress).coerceIn(0f, 1f)
-          Box(
-            modifier = Modifier
-              .fillMaxHeight()
-              .width(72.dp)
-              .align(Alignment.CenterStart)
-              .background(
-                Brush.horizontalGradient(
-                  colors = listOf(
-                    SweepColors.Delete.copy(alpha = 0.45f * intensity),
-                    Color.Transparent,
+        // Draw-phase screen-edge red (left) & green (right) fading color with zero recomposition
+        Spacer(
+          modifier = Modifier
+            .fillMaxSize()
+            .drawBehind {
+              val progress = swipeProgressState.floatValue
+              val edgeWidth = 72.dp.toPx()
+              if (progress < -0.02f) {
+                val intensity = abs(progress).coerceIn(0f, 1f)
+                drawRect(
+                  brush = Brush.horizontalGradient(
+                    colors = listOf(
+                      SweepColors.Delete.copy(alpha = 0.45f * intensity),
+                      Color.Transparent,
+                    ),
+                    startX = 0f,
+                    endX = edgeWidth,
                   ),
-                ),
-              ),
-          )
-        }
-
-        // Screen-edge green fading color when swiping right toward the edge
-        if (swipeProgress > 0.02f) {
-          val intensity = swipeProgress.coerceIn(0f, 1f)
-          Box(
-            modifier = Modifier
-              .fillMaxHeight()
-              .width(72.dp)
-              .align(Alignment.CenterEnd)
-              .background(
-                Brush.horizontalGradient(
-                  colors = listOf(
-                    Color.Transparent,
-                    SweepColors.Keep.copy(alpha = 0.45f * intensity),
+                  topLeft = Offset.Zero,
+                  size = Size(edgeWidth, size.height),
+                )
+              } else if (progress > 0.02f) {
+                val intensity = progress.coerceIn(0f, 1f)
+                val startX = (size.width - edgeWidth).coerceAtLeast(0f)
+                drawRect(
+                  brush = Brush.horizontalGradient(
+                    colors = listOf(
+                      Color.Transparent,
+                      SweepColors.Keep.copy(alpha = 0.45f * intensity),
+                    ),
+                    startX = startX,
+                    endX = size.width,
                   ),
-                ),
-              ),
-          )
-        }
+                  topLeft = Offset(startX, 0f),
+                  size = Size(edgeWidth, size.height),
+                )
+              }
+            },
+        )
 
         val topPhoto = uiState.deckPhotos.firstOrNull()
         Row(
@@ -387,8 +393,8 @@ internal fun AllCaughtUpCard(
           .padding(SweepSpacing.lg),
         horizontalAlignment = Alignment.CenterHorizontally,
       ) {
-        Text(
-          text = "$keptCount",
+        AnimatedCounterText(
+          count = keptCount,
           style = SweepText.tabular(size = 20.sp, weight = FontWeight.Bold, color = SweepColors.Keep),
         )
         Spacer(modifier = Modifier.height(SweepSpacing.xs))
@@ -404,8 +410,8 @@ internal fun AllCaughtUpCard(
           .padding(SweepSpacing.lg),
         horizontalAlignment = Alignment.CenterHorizontally,
       ) {
-        Text(
-          text = "$binCount",
+        AnimatedCounterText(
+          count = binCount,
           style = SweepText.tabular(size = 20.sp, weight = FontWeight.Bold, color = SweepColors.Delete),
         )
         Spacer(modifier = Modifier.height(SweepSpacing.xs))
@@ -448,7 +454,12 @@ internal fun AllCaughtUpCard(
             .height(SweepSize.touchMin)
             .border(1.dp, SweepColors.DeleteBorder, RoundedCornerShape(SweepRadius.md)),
         ) {
-          Text(text = "Review Bin ($binCount)", fontWeight = FontWeight.Bold, fontSize = 14.sp)
+          AnimatedCounterText(
+            count = binCount,
+            prefix = "Review Bin (",
+            suffix = ")",
+            style = SweepText.tabular(size = 14.sp, weight = FontWeight.Bold, color = SweepColors.Delete),
+          )
         }
       }
 

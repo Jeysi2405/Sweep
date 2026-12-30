@@ -51,6 +51,7 @@ import com.jeysi.sweep.data.model.LegalDocuments
 import com.jeysi.sweep.data.model.ReleaseChangelog
 import com.jeysi.sweep.ui.SweepUiState
 import com.jeysi.sweep.ui.UpdateUiState
+import com.jeysi.sweep.ui.components.AnimatedCounterText
 import com.jeysi.sweep.ui.components.PhIcon
 import com.jeysi.sweep.ui.components.PhosphorIcons
 import com.jeysi.sweep.ui.theme.SweepColors
@@ -200,8 +201,9 @@ fun SettingsScreen(
             horizontalArrangement = Arrangement.SpaceBetween,
           ) {
             Text(text = "Downloading ${updateState.release.tagName}", color = SweepColors.Ink, fontSize = 12.sp)
-            Text(
-              text = "$pct%",
+            AnimatedCounterText(
+              count = pct,
+              suffix = "%",
               style = SweepText.tabular(size = 12.sp, weight = FontWeight.Medium, color = SweepColors.InkMuted),
             )
           }

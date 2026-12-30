@@ -20,41 +20,47 @@ import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBars
-import androidx.compose.foundation.lazy.grid.GridCells
-import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
-import androidx.compose.foundation.lazy.grid.items
-import androidx.compose.foundation.lazy.grid.rememberLazyGridState
+import androidx.compose.foundation.lazy.staggeredgrid.LazyVerticalStaggeredGrid
+import androidx.compose.foundation.lazy.staggeredgrid.StaggeredGridCells
+import androidx.compose.foundation.lazy.staggeredgrid.items
+import androidx.compose.foundation.lazy.staggeredgrid.rememberLazyStaggeredGridState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalHapticFeedback
-import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import coil.compose.AsyncImage
+import coil.request.ImageRequest
+import coil.size.Precision
 import com.jeysi.sweep.data.model.FormatUtils
 import com.jeysi.sweep.data.model.PhotoItem
 import com.jeysi.sweep.ui.SweepUiState
+import com.jeysi.sweep.ui.components.AdaptivePhotoPill
 import com.jeysi.sweep.ui.components.PhIcon
 import com.jeysi.sweep.ui.components.PhosphorIcons
 import com.jeysi.sweep.ui.components.SelectionCheckBadge
-import com.jeysi.sweep.ui.components.photoGridDragSelect
+import com.jeysi.sweep.ui.components.photoStaggeredGridDragSelect
+import com.jeysi.sweep.ui.components.rememberPhotoContrast
 import com.jeysi.sweep.ui.components.rememberSelectionScale
 import com.jeysi.sweep.ui.theme.SweepColors
 import com.jeysi.sweep.ui.theme.SweepRadius
 import com.jeysi.sweep.ui.theme.SweepSize
 import com.jeysi.sweep.ui.theme.SweepSpacing
-import com.jeysi.sweep.ui.theme.SweepText
 
 @Composable
 fun GalleryScreen(
@@ -70,6 +76,7 @@ fun GalleryScreen(
   onOpenKept: () -> Unit,
   modifier: Modifier = Modifier,
 ) {
+  val context = LocalContext.current
   val haptics = LocalHapticFeedback.current
   val statusBarTop = WindowInsets.statusBars.asPaddingValues().calculateTopPadding()
   val navBarBottom = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
@@ -125,13 +132,13 @@ fun GalleryScreen(
       }
 
       else -> {
-        val gridState = rememberLazyGridState()
+        val gridState = rememberLazyStaggeredGridState()
         val itemIds = remember(uiState.deckPhotos) { uiState.deckPhotos.map { it.id } }
         val inSelection = selectedIds.isNotEmpty()
 
-        LazyVerticalGrid(
+        LazyVerticalStaggeredGrid(
           state = gridState,
-          columns = GridCells.Fixed(3),
+          columns = StaggeredGridCells.Fixed(3),
           contentPadding = PaddingValues(
             start = SweepSpacing.md,
             top = statusBarTop + topInset + SweepSpacing.sm,
@@ -139,10 +146,10 @@ fun GalleryScreen(
             bottom = navBarBottom + if (inSelection) 156.dp else SweepSize.stickyNavClearance,
           ),
           horizontalArrangement = Arrangement.spacedBy(SweepSpacing.sm),
-          verticalArrangement = Arrangement.spacedBy(SweepSpacing.sm),
+          verticalItemSpacing = SweepSpacing.sm,
           modifier = Modifier
             .fillMaxSize()
-            .photoGridDragSelect(
+            .photoStaggeredGridDragSelect(
               gridState = gridState,
               itemIds = itemIds,
               selectedIds = selectedIds,
@@ -153,15 +160,36 @@ fun GalleryScreen(
           items(uiState.deckPhotos, key = { it.id }) { photo ->
             val isSelected = photo.id in selectedIds
             val scale = rememberSelectionScale(isSelected)
+            val contrast = rememberPhotoContrast(photo)
+
+            val initialAspect = if (photo.width > 0 && photo.height > 0) {
+              photo.width.toFloat() / photo.height.toFloat()
+            } else {
+              0f
+            }
+            var resolvedAspect by remember(photo.id, photo.width, photo.height) {
+              mutableFloatStateOf(initialAspect)
+            }
+            val displayAspect = (if (resolvedAspect > 0f) resolvedAspect else 1f).coerceIn(0.42f, 2.4f)
+
+            val imageRequest = remember(photo.id, photo.contentUriString) {
+              ImageRequest.Builder(context)
+                .data(photo.contentUriString)
+                .size(540)
+                .precision(Precision.INEXACT)
+                .crossfade(false)
+                .build()
+            }
+
             Box(
               modifier = Modifier
-                .aspectRatio(1f)
+                .fillMaxWidth()
+                .aspectRatio(displayAspect)
                 .graphicsLayer {
                   scaleX = scale
                   scaleY = scale
                 }
                 .clip(RoundedCornerShape(SweepRadius.md))
-                .background(SweepColors.PhotoFrameBg)
                 .border(
                   width = if (isSelected) 2.dp else 1.dp,
                   color = if (isSelected) SweepColors.Accent else SweepColors.Border,
@@ -174,9 +202,17 @@ fun GalleryScreen(
                 },
             ) {
               AsyncImage(
-                model = photo.contentUriString,
+                model = imageRequest,
                 contentDescription = photo.displayName,
-                contentScale = ContentScale.Fit,
+                contentScale = ContentScale.Crop,
+                onSuccess = { state ->
+                  if (resolvedAspect <= 0f) {
+                    val s = state.painter.intrinsicSize
+                    if (s.width > 0f && s.height > 0f) {
+                      resolvedAspect = s.width / s.height
+                    }
+                  }
+                },
                 modifier = Modifier.fillMaxSize(),
               )
 
@@ -187,15 +223,16 @@ fun GalleryScreen(
                   .padding(SweepSpacing.xs),
               )
 
-              Text(
+              AdaptivePhotoPill(
                 text = FormatUtils.formatSizeMb(photo.sizeBytes),
-                style = SweepText.tabular(size = 11.sp, weight = FontWeight.SemiBold, color = SweepColors.Ink),
+                isLightBackground = contrast.bottomEndLight,
+                fontSize = 10.sp,
+                horizontalPadding = 6.dp,
+                verticalPadding = 2.dp,
+                cornerRadius = SweepRadius.sm,
                 modifier = Modifier
                   .align(Alignment.BottomEnd)
-                  .padding(SweepSpacing.xs)
-                  .clip(RoundedCornerShape(SweepRadius.sm))
-                  .background(SweepColors.PillDark)
-                  .padding(horizontal = SweepSpacing.xs, vertical = 2.dp),
+                  .padding(SweepSpacing.xs),
               )
             }
           }

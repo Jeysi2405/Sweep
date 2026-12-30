@@ -4,12 +4,14 @@ import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
+import androidx.compose.foundation.gestures.ScrollableState
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.gestures.scrollBy
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.grid.LazyGridState
+import androidx.compose.foundation.lazy.staggeredgrid.LazyStaggeredGridState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -59,19 +61,103 @@ private class GridDragSession {
   }
 }
 
-/**
- * Hold (long-press) and swipe across a LazyVerticalGrid to smoothly batch select or deselect
- * contiguous ranges of photos, with edge auto-scrolling and exact contentPadding alignment.
- *
- * Consumes pointer events in [PointerEventPass.Initial] once long-press activates so the grid's
- * internal scrollable container and child clickable tiles cannot hijack the drag gesture.
- */
+private data class VisibleGridItemBounds(
+  val keyId: Long,
+  val left: Float,
+  val top: Float,
+  val right: Float,
+  val bottom: Float,
+)
+
+private data class GridViewportMetrics(
+  val viewportHeight: Float,
+  val beforeContentPadding: Float,
+  val viewportStartOffset: Float,
+  val visibleItems: List<VisibleGridItemBounds>,
+)
+
 fun Modifier.photoGridDragSelect(
   gridState: LazyGridState,
   itemIds: List<Long>,
   selectedIds: Set<Long>,
   startPadding: Dp = 0.dp,
   enabled: Boolean = true,
+  onSelectionChange: (Set<Long>) -> Unit,
+): Modifier = photoDragSelectCore(
+  scrollableState = gridState,
+  stateKey = gridState,
+  metricsProvider = {
+    val info = gridState.layoutInfo
+    GridViewportMetrics(
+      viewportHeight = info.viewportSize.height.toFloat(),
+      beforeContentPadding = info.beforeContentPadding.toFloat(),
+      viewportStartOffset = info.viewportStartOffset.toFloat(),
+      visibleItems = info.visibleItemsInfo.mapNotNull { item ->
+        val id = item.key as? Long ?: return@mapNotNull null
+        VisibleGridItemBounds(
+          keyId = id,
+          left = item.offset.x.toFloat(),
+          top = item.offset.y.toFloat(),
+          right = (item.offset.x + item.size.width).toFloat(),
+          bottom = (item.offset.y + item.size.height).toFloat(),
+        )
+      },
+    )
+  },
+  itemIds = itemIds,
+  selectedIds = selectedIds,
+  startPadding = startPadding,
+  enabled = enabled,
+  onSelectionChange = onSelectionChange,
+)
+
+fun Modifier.photoStaggeredGridDragSelect(
+  gridState: LazyStaggeredGridState,
+  itemIds: List<Long>,
+  selectedIds: Set<Long>,
+  startPadding: Dp = 0.dp,
+  enabled: Boolean = true,
+  onSelectionChange: (Set<Long>) -> Unit,
+): Modifier = photoDragSelectCore(
+  scrollableState = gridState,
+  stateKey = gridState,
+  metricsProvider = {
+    val info = gridState.layoutInfo
+    GridViewportMetrics(
+      viewportHeight = info.viewportSize.height.toFloat(),
+      beforeContentPadding = info.beforeContentPadding.toFloat(),
+      viewportStartOffset = info.viewportStartOffset.toFloat(),
+      visibleItems = info.visibleItemsInfo.mapNotNull { item ->
+        val id = item.key as? Long ?: return@mapNotNull null
+        VisibleGridItemBounds(
+          keyId = id,
+          left = item.offset.x.toFloat(),
+          top = item.offset.y.toFloat(),
+          right = (item.offset.x + item.size.width).toFloat(),
+          bottom = (item.offset.y + item.size.height).toFloat(),
+        )
+      },
+    )
+  },
+  itemIds = itemIds,
+  selectedIds = selectedIds,
+  startPadding = startPadding,
+  enabled = enabled,
+  onSelectionChange = onSelectionChange,
+)
+
+/**
+ * Shared hold-and-swipe drag-select engine supporting both LazyVerticalGrid and
+ * LazyVerticalStaggeredGrid with exact contentPadding alignment and edge auto-scrolling.
+ */
+private fun Modifier.photoDragSelectCore(
+  scrollableState: ScrollableState,
+  stateKey: Any,
+  metricsProvider: () -> GridViewportMetrics,
+  itemIds: List<Long>,
+  selectedIds: Set<Long>,
+  startPadding: Dp,
+  enabled: Boolean,
   onSelectionChange: (Set<Long>) -> Unit,
 ): Modifier = composed {
   val haptics = LocalHapticFeedback.current
@@ -88,6 +174,7 @@ fun Modifier.photoGridDragSelect(
   val latestIndexMap by rememberUpdatedState(itemIdToIndex)
   val latestSelected by rememberUpdatedState(selectedIds)
   val latestOnChange by rememberUpdatedState(onSelectionChange)
+  val latestMetrics by rememberUpdatedState(metricsProvider)
 
   val startPaddingPx = with(density) { startPadding.toPx() }
   val gutterSnapPx = with(density) { 20.dp.toPx() }
@@ -97,22 +184,17 @@ fun Modifier.photoGridDragSelect(
   val maxScrollStepPx = with(density) { 18.dp.toPx() }
 
   fun findItemIndexAt(position: Offset, allowGutterFallback: Boolean): Int {
-    val layoutInfo = gridState.layoutInfo
-    val visible = layoutInfo.visibleItemsInfo
+    val metrics = latestMetrics()
+    val visible = metrics.visibleItems
     val indexMap = latestIndexMap
     if (visible.isEmpty() || indexMap.isEmpty()) return -1
 
     val contentX = position.x - startPaddingPx
-    val contentY = position.y - layoutInfo.beforeContentPadding.toFloat()
+    val contentY = position.y + metrics.viewportStartOffset
 
     for (info in visible) {
-      val keyId = info.key as? Long ?: continue
-      val idx = indexMap[keyId] ?: continue
-      val left = info.offset.x.toFloat()
-      val top = info.offset.y.toFloat()
-      val right = left + info.size.width.toFloat()
-      val bottom = top + info.size.height.toFloat()
-      if (contentX in left..right && contentY in top..bottom) {
+      val idx = indexMap[info.keyId] ?: continue
+      if (contentX in info.left..info.right && contentY in info.top..info.bottom) {
         return idx
       }
     }
@@ -122,14 +204,9 @@ fun Modifier.photoGridDragSelect(
     var bestIdx = -1
     var bestDistSq = Float.MAX_VALUE
     for (info in visible) {
-      val keyId = info.key as? Long ?: continue
-      val idx = indexMap[keyId] ?: continue
-      val left = info.offset.x.toFloat()
-      val top = info.offset.y.toFloat()
-      val right = left + info.size.width.toFloat()
-      val bottom = top + info.size.height.toFloat()
-      val clampedX = contentX.coerceIn(left, right)
-      val clampedY = contentY.coerceIn(top, bottom)
+      val idx = indexMap[info.keyId] ?: continue
+      val clampedX = contentX.coerceIn(info.left, info.right)
+      val clampedY = contentY.coerceIn(info.top, info.bottom)
       val dx = contentX - clampedX
       val dy = contentY - clampedY
       val distSq = dx * dx + dy * dy
@@ -158,7 +235,7 @@ fun Modifier.photoGridDragSelect(
 
   LaunchedEffect(autoScrollSpeed.floatValue) {
     while (autoScrollSpeed.floatValue != 0f) {
-      gridState.scrollBy(autoScrollSpeed.floatValue)
+      scrollableState.scrollBy(autoScrollSpeed.floatValue)
       val pos = dragSession.lastPosition
       if (dragSession.isDragging && pos != null) {
         val idx = findItemIndexAt(pos, allowGutterFallback = true)
@@ -171,7 +248,7 @@ fun Modifier.photoGridDragSelect(
   if (!enabled) {
     this
   } else {
-    this.pointerInput(gridState, enabled) {
+    this.pointerInput(stateKey, enabled) {
       awaitEachGesture {
         val down = awaitFirstDown(requireUnconsumed = false, pass = PointerEventPass.Initial)
         val pointerId = down.id
@@ -231,9 +308,9 @@ fun Modifier.photoGridDragSelect(
               applyRange(idx)
             }
 
-            val layoutInfo = gridState.layoutInfo
-            val viewportHeight = layoutInfo.viewportSize.height.toFloat()
-            val topEdge = (layoutInfo.beforeContentPadding.toFloat() + edgeExtraPx)
+            val metrics = latestMetrics()
+            val viewportHeight = metrics.viewportHeight
+            val topEdge = (metrics.beforeContentPadding + edgeExtraPx)
               .coerceAtMost(viewportHeight * 0.35f)
             val bottomEdge = (viewportHeight - bottomEdgeZonePx)
               .coerceAtLeast(viewportHeight * 0.65f)
@@ -270,7 +347,7 @@ fun SelectionCheckBadge(
     modifier = modifier
       .size(24.dp)
       .clip(CircleShape)
-      .background(if (isSelected) SweepColors.Background else Color(0x660B0B0D))
+      .background(if (isSelected) SweepColors.Background else Color(0x66000000))
       .border(
         width = if (isSelected) 0.dp else 1.5.dp,
         color = if (isSelected) Color.Transparent else Color(0xCCFFFFFF),

@@ -17,8 +17,8 @@ import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
@@ -38,7 +38,6 @@ import coil.compose.AsyncImage
 import com.jeysi.sweep.data.model.FormatUtils
 import com.jeysi.sweep.data.model.PhotoItem
 import com.jeysi.sweep.ui.theme.SweepColors
-import com.jeysi.sweep.ui.theme.SweepRadius
 import com.jeysi.sweep.ui.theme.SweepSize
 import com.jeysi.sweep.ui.theme.SweepSpacing
 import com.jeysi.sweep.ui.theme.SweepText
@@ -59,7 +58,7 @@ fun PhotoPreviewDialog(
     Box(
       modifier = Modifier
         .fillMaxSize()
-        .background(Color(0xFA060608))
+        .background(Color.Black)
         .clickable(
           interactionSource = remember { MutableInteractionSource() },
           indication = null,
@@ -75,14 +74,14 @@ fun PhotoPreviewDialog(
           .padding(vertical = 80.dp),
       )
 
-      // Top metadata + close bar
+      // Top metadata + close bar: File date top-left, Resolution & Size beside each other top-right
       Row(
         modifier = Modifier
           .fillMaxWidth()
           .align(Alignment.TopCenter)
           .background(
             Brush.verticalGradient(
-              colors = listOf(Color(0xD9060608), Color.Transparent),
+              colors = listOf(Color(0xD9000000), Color.Transparent),
             ),
           )
           .statusBarsPadding()
@@ -90,13 +89,27 @@ fun PhotoPreviewDialog(
         horizontalArrangement = Arrangement.SpaceBetween,
         verticalAlignment = Alignment.CenterVertically,
       ) {
-        PreviewPill(text = FormatUtils.formatResolution(photo.width, photo.height))
+        AdaptivePhotoPill(
+          text = FormatUtils.formatShortDate(photo.dateModifiedSec),
+          isLightBackground = false,
+          modifier = Modifier.weight(1f, fill = false),
+        )
+
+        Spacer(modifier = Modifier.width(SweepSpacing.sm))
 
         Row(
-          horizontalArrangement = Arrangement.spacedBy(SweepSpacing.sm),
+          horizontalArrangement = Arrangement.spacedBy(6.dp),
           verticalAlignment = Alignment.CenterVertically,
         ) {
-          PreviewPill(text = FormatUtils.formatSizeMb(photo.sizeBytes))
+          AdaptivePhotoPill(
+            text = FormatUtils.formatResolution(photo.width, photo.height),
+            isLightBackground = false,
+            animateValue = true,
+          )
+          AdaptivePhotoPill(
+            text = FormatUtils.formatSizeMb(photo.sizeBytes),
+            isLightBackground = false,
+          )
           Box(
             modifier = Modifier
               .size(SweepSize.compactButton)
@@ -123,7 +136,7 @@ fun PhotoPreviewDialog(
           .align(Alignment.BottomCenter)
           .background(
             Brush.verticalGradient(
-              colors = listOf(Color.Transparent, Color(0xEB0B0B0D), Color(0xFA0B0B0D)),
+              colors = listOf(Color.Transparent, Color(0xEB000000), Color(0xFA000000)),
             ),
           )
           .clickable(
@@ -149,7 +162,7 @@ fun PhotoPreviewDialog(
         )
         Spacer(modifier = Modifier.height(SweepSpacing.xs))
         Text(
-          text = "${photo.bucketName} · ${FormatUtils.formatShortDate(photo.dateModifiedSec)}",
+          text = photo.bucketName,
           style = SweepText.tabular(size = 12.sp, weight = FontWeight.Normal, color = SweepColors.InkMuted),
         )
         Spacer(modifier = Modifier.height(SweepSpacing.lg))
@@ -161,19 +174,4 @@ fun PhotoPreviewDialog(
       }
     }
   }
-}
-
-@Composable
-private fun PreviewPill(text: String) {
-  Text(
-    text = text,
-    style = SweepText.tabular(size = 12.sp, weight = FontWeight.SemiBold, color = SweepColors.Ink),
-    maxLines = 1,
-    overflow = TextOverflow.Ellipsis,
-    modifier = Modifier
-      .clip(RoundedCornerShape(SweepRadius.pill))
-      .background(SweepColors.PillDark)
-      .border(1.dp, SweepColors.BorderStrong, RoundedCornerShape(SweepRadius.pill))
-      .padding(horizontal = SweepSpacing.md, vertical = SweepSpacing.xs),
-  )
 }

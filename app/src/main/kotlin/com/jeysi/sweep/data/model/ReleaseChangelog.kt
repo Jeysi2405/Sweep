@@ -19,6 +19,17 @@ data class ReleaseLogEntry(
 object ReleaseChangelog {
   val entries: List<ReleaseLogEntry> = listOf(
     ReleaseLogEntry(
+      version = "1.6.8",
+      notes = listOf(
+        ChangelogItem(ChangelogKind.CHANGED, "Rebuilt card swiping with zero-recomposition GPU physics, momentum flicks, and next-photo preloading"),
+        ChangelogItem(ChangelogKind.CHANGED, "Made frosted glass more translucent over content and pitch black over empty black backgrounds"),
+        ChangelogItem(ChangelogKind.CHANGED, "Fitted photo outline boxes to each photo's natural size with no black bars across Swipe, Gallery, Kept, and Bin"),
+        ChangelogItem(ChangelogKind.CHANGED, "Moved file date to top left and placed resolution and file size beside each other on top right"),
+        ChangelogItem(ChangelogKind.ADDED, "Added adaptive black-and-white photo overlay text based on each corner's brightness"),
+        ChangelogItem(ChangelogKind.ADDED, "Added subtle, restrained digit animations whenever numbers change"),
+      ),
+    ),
+    ReleaseLogEntry(
       version = "1.5.2",
       notes = listOf(
         ChangelogItem(ChangelogKind.ADDED, "Added Gallery screen for batch selecting photos"),

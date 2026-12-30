@@ -64,7 +64,6 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
@@ -91,6 +90,8 @@ import com.jeysi.sweep.ui.SweepTab
 import com.jeysi.sweep.ui.SweepUiState
 import com.jeysi.sweep.ui.SweepViewModel
 import com.jeysi.sweep.ui.UpdateUiState
+import com.jeysi.sweep.ui.components.AnimatedCounterText
+import com.jeysi.sweep.ui.components.AnimatedValueText
 import com.jeysi.sweep.ui.components.PhIcon
 import com.jeysi.sweep.ui.components.PhosphorIcons
 import com.jeysi.sweep.ui.screens.GalleryScreen
@@ -336,7 +337,8 @@ private fun SweepApp(
     Box(
       modifier = Modifier
         .fillMaxSize()
-        .hazeSource(state = hazeState),
+        .hazeSource(state = hazeState)
+        .background(SweepColors.Background),
     ) {
       if (!canLoadPhotos) {
         PermissionGateScreen(
@@ -422,7 +424,7 @@ private fun SweepApp(
       }
     }
 
-    // Real GPU-accelerated Frosted Glass Top Bar across all screens
+    // Translucent Frosted Glass Top Bar: pitch black over empty black, vivid blur over content
     Column(
       modifier = Modifier
         .fillMaxWidth()
@@ -430,19 +432,10 @@ private fun SweepApp(
         .hazeEffect(
           state = hazeState,
           style = HazeStyle(
-            backgroundColor = SweepColors.Background,
-            tint = HazeTint(color = Color(0x8C14141C)),
-            blurRadius = 24.dp,
-            noiseFactor = 0.12f,
-          ),
-        )
-        .background(
-          Brush.verticalGradient(
-            colors = listOf(
-              Color(0x28FFFFFF),
-              Color(0x0AFFFFFF),
-              Color.Transparent,
-            ),
+            backgroundColor = Color.Black,
+            tint = HazeTint(color = SweepColors.FrostedGlassTint),
+            blurRadius = 28.dp,
+            noiseFactor = 0f,
           ),
         ),
     ) {
@@ -564,8 +557,9 @@ private fun SweepTopBar(
           )
         }
         Spacer(modifier = Modifier.width(SweepSpacing.md))
-        Text(
-          text = "$selectedCount selected",
+        AnimatedCounterText(
+          count = selectedCount,
+          suffix = " selected",
           style = SweepText.tabular(size = 18.sp, weight = FontWeight.Bold, color = SweepColors.Ink),
         )
       }
@@ -618,10 +612,20 @@ private fun SweepTopBar(
             maxLines = 1,
             overflow = TextOverflow.Ellipsis,
           )
-          Text(
-            text = "${openedAlbum.photos.size} · ${FormatUtils.formatSizeMb(openedAlbum.totalBytes)}",
-            style = SweepText.tabular(size = 12.sp, weight = FontWeight.Normal, color = SweepColors.InkMuted),
-          )
+          Row(verticalAlignment = Alignment.CenterVertically) {
+            AnimatedCounterText(
+              count = openedAlbum.photos.size,
+              style = SweepText.tabular(size = 12.sp, weight = FontWeight.Normal, color = SweepColors.InkMuted),
+            )
+            Text(
+              text = " · ",
+              style = SweepText.tabular(size = 12.sp, weight = FontWeight.Normal, color = SweepColors.InkMuted),
+            )
+            AnimatedValueText(
+              text = FormatUtils.formatSizeMb(openedAlbum.totalBytes),
+              style = SweepText.tabular(size = 12.sp, weight = FontWeight.Normal, color = SweepColors.InkMuted),
+            )
+          }
         }
       }
     } else {
@@ -751,8 +755,8 @@ private fun SweepTopBar(
                           overflow = TextOverflow.Ellipsis,
                         )
                       }
-                      Text(
-                        text = "${folder.remainingCount}",
+                      AnimatedCounterText(
+                        count = folder.remainingCount,
                         style = SweepText.tabular(
                           size = 12.sp,
                           weight = FontWeight.SemiBold,
@@ -790,19 +794,10 @@ private fun StickyFrostedNavBar(
       .hazeEffect(
         state = hazeState,
         style = HazeStyle(
-          backgroundColor = SweepColors.Background,
-          tint = HazeTint(color = Color(0x8C14141C)),
-          blurRadius = 24.dp,
-          noiseFactor = 0.12f,
-        ),
-      )
-      .background(
-        Brush.verticalGradient(
-          colors = listOf(
-            Color(0x1CFFFFFF),
-            Color(0x08FFFFFF),
-            Color.Transparent,
-          ),
+          backgroundColor = Color.Black,
+          tint = HazeTint(color = SweepColors.FrostedGlassTint),
+          blurRadius = 28.dp,
+          noiseFactor = 0f,
         ),
       )
       .navigationBarsPadding(),
@@ -918,8 +913,9 @@ private fun StickyNavItem(
         size = 22.dp,
       )
       if (badgeCount > 0) {
-        Text(
-          text = if (badgeCount > 99) "99+" else "$badgeCount",
+        AnimatedCounterText(
+          count = badgeCount,
+          maxDisplay = 99,
           style = SweepText.tabular(size = 10.sp, weight = FontWeight.Bold, color = SweepColors.Background),
           modifier = Modifier
             .align(Alignment.TopEnd)
